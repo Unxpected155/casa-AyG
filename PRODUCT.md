@@ -182,4 +182,5 @@ y el dinero personal, facturas y tiquetes, historia, «¿Voy bien?», notificaci
 | 2026-11-27 | Diseño: moderna, serena y ordenada; lo esencial arriba y el detalle al tocar; animación moderada con transiciones entre pantallas | Responsabilidad con calma, no ansiedad | No |
 | 2026-11-27 | Paleta «Cacao y arena dorada» (60-30-10, acento al 70 %), sin colores vivos | Colores que transmiten paz con un punto de luz | No |
 | 2026-11-27 | Tema elegible en Perfil (Automático, Claro, Oscuro), guardado por persona | Cada quien lo usa a su gusto, en todos sus dispositivos | No |
-| 2026-11-27 | Serifa de libro para títulos y montos; «cerca del límite» en naranja tostado | Recomendadas, sin respuesta explícita | Sí |
+| 2026-11-27 | «Cerca del límite» en naranja tostado | Recomendada, sin respuesta explícita | Sí |
+| 2026-11-28 | Letras: IBM Plex Serif (títulos y montos) + IBM Plex Sans (todo lo demás), empaquetadas en la app | Hechas para datos, serenas, una sola familia | No |
