@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { messageOf } from "../api";
+import { Mark } from "../components/Mark";
 import { gsap, useGSAP, whenMotionAllowed } from "../motion";
 import { navigate } from "../router";
 import { useApp } from "../state";
@@ -14,8 +15,11 @@ export function Login() {
   const cover = useRef<HTMLDivElement>(null);
 
   useGSAP(() => whenMotionAllowed(() => {
-    gsap.from(".cover > *", { autoAlpha: 0, y: 10, stagger: 0.06, duration: 0.4 });
-    gsap.from(".roof", { strokeDashoffset: 120, duration: 0.9, ease: "power2.inOut" });
+    // Los dos arcos se trazan una vez y, al final, aparece La casa en dorado.
+    gsap.from(".cover > :not(.mark)", { autoAlpha: 0, y: 10, stagger: 0.06, duration: 0.4 });
+    gsap.timeline()
+      .from(".mark-arcs", { strokeDashoffset: 1, duration: 0.9, ease: "power2.inOut" })
+      .from(".mark-house", { autoAlpha: 0, duration: 0.3 }, "-=0.15");
   }), { scope: cover });
 
   const enter = async () => {
@@ -48,9 +52,7 @@ export function Login() {
   return (
     <div className="cover-page">
       <div className="cover" ref={cover}>
-        <svg className="mark" viewBox="0 0 120 60" aria-hidden="true">
-          <path className="roof" d="M10 52 L60 10 L110 52" />
-        </svg>
+        <Mark />
         <h1 className="cover-title">Casa A&amp;G</h1>
         <p className="cover-sub">Las cuentas de la casa.</p>
 
@@ -123,6 +125,7 @@ export function Enroll() {
   return (
     <div className="cover-page">
       <div className="cover">
+        <Mark className="small" />
         <h1 className="cover-title small">{done ? "Passkey lista" : "Tu passkey"}</h1>
         {!done ? (
           <form className="stack" onSubmit={register}>
