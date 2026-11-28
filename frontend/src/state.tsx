@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, ApiError } from "./api";
+import { api, ApiError, isNetworkError } from "./api";
 import { currentMonth, shiftMonth, type YearMonth } from "./format";
 import { applyTheme } from "./theme";
 import type { Category, Me, Place, Space } from "./types";
@@ -8,7 +8,10 @@ export type Session =
   | { kind: "loading" }
   | { kind: "anonymous" }
   | { kind: "enrolling" } // sesión de código: solo puede registrar passkeys
-  | { kind: "ready"; me: Me };
+  | { kind: "ready"; me: Me }
+  // No se pudo preguntar si hay sesión: sin internet, o el servidor no responde. No es
+  // lo mismo que no tener sesión: no se manda a la pantalla de entrar.
+  | { kind: "unreachable"; reason: "offline" | "server" };
 
 interface AppState {
   session: Session;
@@ -59,6 +62,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       applyTheme(me.theme ?? "AUTO");
     } catch (error) {
       if (error instanceof ApiError && error.status === 403) setSession({ kind: "enrolling" });
+      else if (isNetworkError(error)) setSession({ kind: "unreachable", reason: "offline" });
+      else if (error instanceof ApiError && error.status >= 500) setSession({ kind: "unreachable", reason: "server" });
       else setSession({ kind: "anonymous" });
     }
   }, []);

@@ -91,6 +91,14 @@ nombre al lado. El estado nunca va solo en color.
 - **Hoja inferior** (no modal): sube desde abajo; el monto es el primer campo y el más grande.
 - Todo control tiene estados: normal, hover, foco visible (anillo terracota 2 px), activo, deshabilitado, cargando, error.
 
+## Mensajes
+
+- **Salió bien:** aviso abajo, encima de «Anotar», con ✓ y lo que se guardó («Anotado: ₡12.500 en Súper.»). Dura 4 s, uno a la vez, y nunca tapa un «Deshacer».
+- **Un dato no está bien:** mensaje bajo el campo, con ícono y texto; borde de 2 px en `--over`; el foco salta al campo. Lo escrito no se borra.
+- **Sin conexión:** al abrir, pantalla «No hay conexión» con «Reintentar» (se reintenta sola al volver el internet); dentro de la app, una franja arriba; al guardar, el mensaje dice que lo escrito sigue ahí.
+- **Algo falló:** pantalla «Algo salió mal en esta pantalla» con «Reintentar» e «Ir al Mes»; al borrar, aviso con «Reintentar» que no se va solo.
+- **Voz:** qué pasó y qué hacer, en una o dos frases, de «tú». Si la culpa es de la app o del internet, se dice; nunca códigos técnicos.
+
 ## Motion (GSAP)
 
 - Solo para comunicar estado: líneas de avance que se llenan, montos que cuentan una vez, hoja que sube, cambio de mes como pasar página.
