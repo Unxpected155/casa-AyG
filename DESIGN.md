@@ -69,8 +69,9 @@ nombre al lado. El estado nunca va solo en color.
 
 ## Typography
 
-- **Literata** (serifa de libro, variable): títulos, montos grandes. Cifras tabulares (`font-variant-numeric: tabular-nums`) para que los montos se alineen como en un libro de cuentas.
-- **Instrument Sans** (variable): UI, etiquetas, botones, formularios, cuerpo.
+- **IBM Plex Serif** (400, 500, 600 y sus cursivas): títulos y montos grandes. Sus cifras ya son tabulares (todas miden lo mismo), así que los montos se alinean solos; trae el ₡.
+- **IBM Plex Sans** (variable): UI, etiquetas, botones, formularios, cuerpo. Misma familia que la serif: combinan sin esfuerzo.
+- Elegidas el 2026-11-28 con las skills de tipografía (impeccable y ui-ux-pro-max): hechas para leer datos, serenas y con calidez junto al cacao.
 - Fuentes empaquetadas con la app (@fontsource), nunca desde un CDN: la CSP solo permite `'self'`.
 - Escala fija (producto), razón 1.2: 13.3 / 16 / 19.2 / 23 / 27.6 / 33.2 / 40 px. Cuerpo 16 px mínimo.
 

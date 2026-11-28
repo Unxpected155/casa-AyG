@@ -48,8 +48,10 @@
   --shadow: 0 -10px 40px oklch(0.3 0.03 50 / 0.14);
   --grain-opacity: 0.035;
 
-  --font-serif: "Literata Variable", "Iowan Old Style", Georgia, serif;
-  --font-sans: "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif;
+  /* IBM Plex (decisión del 2026-11-28): serif para títulos y montos grandes, sans para todo lo demás;
+     las dos con cifras tabulares, hechas para leer datos. */
+  --font-serif: "IBM Plex Serif", "Iowan Old Style", Georgia, serif;
+  --font-sans: "IBM Plex Sans Variable", "Segoe UI", system-ui, sans-serif;
 
   /* Escala fija (producto), razón 1.2 */
   --t-xs: 0.833rem;
