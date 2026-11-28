@@ -67,6 +67,19 @@ Estrategia: **60-30-10**. Lino de fondo (60), cacao de estructura (30), arena do
 Datos: en tonos de la estructura y el acento (dorado = ahorro / lo importante), siempre con su
 nombre al lado. El estado nunca va solo en color.
 
+## Ícono
+
+**«Los dos y la casa»** (elegido el 2026-11-28): dos arcos, uno por cada persona, que se cruzan; lo
+que comparten queda en arena dorada y forma un arco apuntado: «La casa». Fondo cacao (`--structure`),
+trazo lino (`--on-structure`), dorado (`--highlight`): el mismo punto de luz de la app.
+
+- Original: `docs/icono/icono.svg` (cuadro completo, 512). El dibujo cabe en la zona segura (círculo
+  del 80 %), así que el mismo arte sirve de ícono normal y de *maskable*.
+- `frontend/public/favicon.svg`: esquinas redondeadas y trazo más grueso para que se lea a 16 px.
+- Insignia de los avisos (`icons/badge-96.png`, desde `docs/icono/insignia.svg`): blanco sobre transparente.
+- PNG: 192, 512, maskable 512 y apple-touch 180, sin transparencia. Si cambia el dibujo, se
+  regeneran todos desde los SVG.
+
 ## Typography
 
 - **IBM Plex Serif** (400, 500, 600 y sus cursivas): títulos y montos grandes. Sus cifras ya son tabulares (todas miden lo mismo), así que los montos se alinean solos; trae el ₡.
