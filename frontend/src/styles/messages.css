@@ -1,0 +1,84 @@
+/* ---------- Mensajes: error junto al campo, sin conexión y «algo salió mal» ---------- */
+/* El error de un campo va debajo de él, con ícono y texto: nunca solo con color. */
+.field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin: var(--s1) 0 var(--s2);
+  color: var(--over);
+  font-size: var(--t-sm);
+  font-weight: 500;
+}
+
+.field-error svg {
+  flex: none;
+  margin-top: 0.15em;
+}
+
+.field input[aria-invalid="true"] {
+  border: 2px solid var(--over);
+}
+
+.amount-field:has(input[aria-invalid="true"]) {
+  border-bottom: 2px solid var(--over);
+}
+
+.offline-slot:empty {
+  display: none;
+}
+
+.offline-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0 0 var(--s3);
+  padding: var(--s2) var(--s3);
+  background: var(--paper-sunk);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font-size: var(--t-sm);
+}
+
+.offline-strip svg {
+  flex: none;
+}
+
+.problem {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s3);
+  padding: var(--s6) var(--s5);
+  text-align: center;
+}
+
+.problem h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--t-2xl);
+  font-weight: 500;
+  text-wrap: balance;
+}
+
+.problem p {
+  max-width: 32ch;
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.problem-actions {
+  display: grid;
+  gap: var(--s2);
+  width: min(100%, 18rem);
+  margin-top: var(--s3);
+}
+
+.undo-toast > svg {
+  flex: none;
+}
+
+.undo-toast .icon-button {
+  color: inherit;
+}

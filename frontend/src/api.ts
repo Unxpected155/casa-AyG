@@ -21,6 +21,19 @@ export function csrfHeaders(): Record<string, string> {
   return match?.[1] ? { "X-XSRF-TOKEN": decodeURIComponent(match[1]) } : {};
 }
 
+/** La petición no llegó al servidor: casi siempre, el teléfono se quedó sin internet. */
+export class NetworkError extends Error {
+  readonly userMessage = "No hay conexión. Revisa el internet del teléfono e intenta de nuevo.";
+
+  constructor() {
+    super("Sin conexión");
+  }
+}
+
+export function isNetworkError(error: unknown): boolean {
+  return error instanceof NetworkError;
+}
+
 type Method = "GET" | "POST" | "PUT" | "DELETE";
 
 async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
@@ -28,12 +41,19 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET") Object.assign(headers, csrfHeaders());
 
-  const response = await fetch(path, {
-    method,
-    credentials: "same-origin",
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method,
+      credentials: "same-origin",
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (error) {
+    // fetch solo falla así cuando la petición no llegó al servidor (sin internet, red caída).
+    if (error instanceof TypeError) throw new NetworkError();
+    throw error;
+  }
 
   if (!response.ok) {
     let type: string | null = null;

@@ -4,6 +4,8 @@ import { monthLabel } from "../format";
 import { navigate, useRoute, type Route } from "../router";
 import { useApp } from "../state";
 import { Icon, type IconName } from "./Icon";
+import { OfflineStrip } from "./Problem";
+import { useOnline } from "../online";
 
 const NAV: { route: Route; label: string; icon: IconName }[] = [
   { route: "/", label: "Mes", icon: "ledger" },
@@ -37,6 +39,7 @@ export function Shell({ children, withMonth = false, ownTitle = false, onAdd }: 
   const route = useRoute();
   const page = useRef<HTMLDivElement>(null);
   const lastDelta = useRef(0);
+  const online = useOnline();
 
   // Cambiar de pantalla: la nueva entra deslizando un poco desde el lado de la barra de abajo
   // (a la derecha si está más adelante). Solo transform y opacity; al terminar se limpian, porque
@@ -69,6 +72,7 @@ export function Shell({ children, withMonth = false, ownTitle = false, onAdd }: 
 
   return (
     <div className="shell">
+      <OfflineStrip online={online} />
       <header className="topbar">
         <a className="wordmark" href="/" onClick={(e) => { e.preventDefault(); navigate("/"); }}>
           Casa <span>A&amp;G</span>

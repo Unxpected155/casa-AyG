@@ -11,19 +11,24 @@ import "@fontsource-variable/ibm-plex-sans";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/app.css";
+import "./styles/messages.css";
 import { App } from "./App";
 import { AppProvider } from "./state";
 import { UndoProvider } from "./components/Undo";
+import { ErrorBoundary } from "./components/Problem";
 
 const root = document.getElementById("root");
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <AppProvider>
-        <UndoProvider>
-          <App />
-        </UndoProvider>
-      </AppProvider>
+      {/* La red de seguridad va por fuera de todo: si algo falla al dibujarse, nunca queda en blanco. */}
+      <ErrorBoundary>
+        <AppProvider>
+          <UndoProvider>
+            <App />
+          </UndoProvider>
+        </AppProvider>
+      </ErrorBoundary>
     </StrictMode>,
   );
 }

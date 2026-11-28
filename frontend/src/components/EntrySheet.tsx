@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { api, messageOf } from "../api";
+import { api, isNetworkError, messageOf } from "../api";
 import { amountChange, amountToInput, GROUP_LABEL, money, parseAmount, todayIso } from "../format";
 import { gsap, useGSAP, whenMotionAllowed } from "../motion";
 import { navigate } from "../router";
@@ -12,6 +12,8 @@ import { useUndo } from "./Undo";
 import { useDebts } from "../debts";
 
 type Kind = "gasto" | "ingreso" | "mover";
+/** El campo al que se refiere un error: el mensaje va debajo de él y el foco salta ahí. */
+type Field = "amount" | "place" | "from" | "to" | "category" | "description" | "gross";
 
 export interface EntrySheetProps {
   /** Movimiento a editar; sin él, es uno nuevo. */
@@ -66,6 +68,9 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
   const [description, setDescription] = useState(editing?.description ?? preset?.description ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<Field | null>(null);
+  // Sube en cada intento fallido, para volver a llevar el foco aunque sea el mismo campo.
+  const [errorTry, setErrorTry] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // «Es un abono a…»: un gasto ya anotado se puede ligar a una deuda (o soltar). No aplica al
   // diezmo, a un pago fijo ni a lo que anotó el cierre del mes.
@@ -233,29 +238,63 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
     setError(null);
   };
 
+  // Al corregir algo, el mensaje de error ya no aplica.
+  useEffect(() => {
+    setError(null);
+    setErrorField(null);
+  }, [amount, description, categoryId, placeId, from, to, gross, kind]);
+
+  // El foco salta al campo con el error (el lector de pantalla lee su mensaje).
+  useEffect(() => {
+    if (!errorField) return;
+    const box = sheet.current?.querySelector<HTMLElement>(`[data-field="${errorField}"]`);
+    const target = box?.matches("input, button") ? box : box?.querySelector<HTMLElement>("input, button");
+    target?.focus();
+    box?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [errorField, errorTry]);
+
+  const fail = (field: Field | null, text: string) => {
+    setError(text);
+    setErrorField(field);
+    setErrorTry((n) => n + 1);
+  };
+
+  /** Mensaje bajo un campo, ligado a él por id (aria-describedby). */
+  const fieldError = (field: Field): ReactNode => errorField === field && error && (
+    <p className="field-error" id={`error-${field}`}>
+      <Icon name="alert" size={16} />
+      <span>{error}</span>
+    </p>
+  );
+  const invalid = (field: Field) => errorField === field && error
+    ? { "aria-invalid": true as const, "aria-describedby": `error-${field}` } : {};
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const parsed = parseAmount(amount);
-    if (!parsed) return setError("Escribe un monto válido, por ejemplo 12.500 o 12,50.");
+    if (!parsed) return fail("amount", "Revisa el monto: escríbelo así, 12.500 o 12,50.");
     if (kind === "mover") {
-      if (!from || !to) return setError("Elige de dónde sale y a dónde va el dinero.");
-      if (from === to) return setError("El origen y el destino tienen que ser distintos.");
-      if (parsed === "0" || Number(parsed) === 0) return setError("El monto tiene que ser mayor que cero.");
+      if (!from) return fail("from", "Elige de dónde sale el dinero.");
+      if (!to) return fail("to", "Elige a dónde va el dinero.");
+      if (from === to) return fail("to", "El origen y el destino tienen que ser distintos.");
+      if (parsed === "0" || Number(parsed) === 0) return fail("amount", "El monto tiene que ser mayor que cero.");
     } else {
-      if (!placeId) return setError(kind === "gasto" ? "Elige de dónde sale el dinero." : "Elige a dónde entra el dinero.");
-      if (!categoryId) return setError("Elige una categoría.");
-      if (!description.trim()) return setError("Agrega una descripción corta.");
-      if (kind === "ingreso" && gross.trim() && !parsedGross) return setError("Revisa el monto bruto.");
+      if (!description.trim()) return fail("description", "Agrega una descripción corta.");
+      // Sin cuentas no hay botones donde poner el mensaje: va abajo, junto al aviso de agregar una.
+      if (!placeId) return fail(activePlaces.length > 0 ? "place" : null, kind === "gasto" ? "Elige de dónde sale el dinero." : "Elige a dónde entra el dinero.");
+      if (!categoryId) return fail("category", "Elige una categoría.");
+      if (kind === "ingreso" && gross.trim() && !parsedGross) return fail("gross", "Revisa el monto bruto: escríbelo así, 12.500 o 12,50.");
       if (preset?.max != null && Number(parsed) > preset.max) {
-        return setError(`Solo faltan ${money(preset.max, currency, true)}. Escribe ese monto o uno menor.`);
+        return fail("amount", `Solo faltan ${money(preset.max, currency, true)}. Escribe ese monto o uno menor.`);
       }
-      if (preset?.debtId && Number(parsed) === 0) return setError("El abono tiene que ser mayor que cero.");
+      if (preset?.debtId && Number(parsed) === 0) return fail("amount", "El abono tiene que ser mayor que cero.");
       if (kind === "gasto" && debtRoom != null && Number(parsed) > debtRoom) {
-        return setError(`A esa deuda solo le faltan ${money(debtRoom, currency, true)}. Escribe ese monto o uno menor.`);
+        return fail("amount", `A esa deuda solo le faltan ${money(debtRoom, currency, true)}. Escribe ese monto o uno menor.`);
       }
     }
     setBusy(true);
     setError(null);
+    setErrorField(null);
     if (kind !== "mover" && !editing && !duplicate) {
       const twin = await findDuplicate(parsed);
       if (twin) {
@@ -287,10 +326,25 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
       }
       touch();
       onClose();
+      undo.notify(savedMessage(parsed),
+        editing || kind === "mover" ? undefined : { label: "Ver", run: () => navigate("/movimientos") });
     } catch (e) {
-      setError(messageOf(e, "No se pudo guardar."));
+      // Sin internet, lo escrito se queda en la hoja: se puede volver a tocar «Anotar».
+      setError(isNetworkError(e)
+        ? "No hay conexión. Lo que escribiste sigue aquí: toca el botón de nuevo cuando vuelva el internet."
+        : messageOf(e, "No se pudo guardar. Intenta de nuevo."));
       setBusy(false);
     }
+  };
+
+  /** «Anotado: ₡12.500 en Súper.»: confirma qué se guardó y dónde. */
+  const savedMessage = (parsed: string): string => {
+    if (editing) return "Guardaste los cambios.";
+    if (kind === "mover") {
+      return `Moviste ${money(Number(parsed), fromPlace?.currency ?? "CRC", true)} a ${placeName(to)}.`;
+    }
+    const category = categories.find((c) => c.id === categoryId)?.name;
+    return `Anotado: ${money(Number(parsed), currency, true)}${category ? ` en ${category}` : ""}.`;
   };
 
   /** El mismo día, monto, moneda y descripción (sin importar mayúsculas ni tildes). */
@@ -419,6 +473,8 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
               <label className="visually-hidden" htmlFor="amount">Monto</label>
               <input
                 id="amount"
+                data-field="amount"
+                {...invalid("amount")}
                 ref={amountInput}
                 inputMode="decimal"
                 autoComplete="off"
@@ -428,12 +484,15 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
                 onChange={(e) => setAmount(amountChange(e))}
               />
             </div>
+            {fieldError("amount")}
 
             {kind === "mover" ? (
               <>
                 <PlaceChips legend="Sale de" places={activePlaces} selected={from}
+                            field="from" error={fieldError("from")}
                             onSelect={(p) => { setFrom(p.id); if (to && places.find((x) => x.id === to)?.currency !== p.currency) setTo(""); }} />
                 <PlaceChips legend="Va a" places={destinations} selected={to} onSelect={(p) => setTo(p.id)}
+                            field="to" error={fieldError("to")}
                             empty="Elige primero de dónde sale." />
               </>
             ) : (
@@ -441,12 +500,15 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
                 <label className="field">
                   <span>Descripción</span>
                   <input value={description} maxLength={200} onChange={(e) => setDescription(e.target.value)}
+                         data-field="description" {...invalid("description")}
                          placeholder={kind === "gasto" ? "Súper de la semana" : "Salario del mes"} />
+                  {fieldError("description")}
                 </label>
 
                 {activePlaces.length > 0 && (
                   <PlaceChips legend={kind === "gasto" ? "Sale de" : "Entra a"} places={activePlaces}
-                              selected={placeId ?? ""} onSelect={choosePlace} />
+                              selected={placeId ?? ""} onSelect={choosePlace}
+                              field="place" error={fieldError("place")} />
                 )}
                 {activePlaces.length === 0 && (
                   <div className="notice">
@@ -457,7 +519,7 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
                   </div>
                 )}
 
-                <fieldset className="chips">
+                <fieldset className="chips" data-field="category" {...invalid("category")}>
                   <legend>
                     Categoría
                     {suggested && !categoryTouched && <span className="suggested"> · sugerida por lo que anotaste antes</span>}
@@ -480,6 +542,7 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
                       </div>
                     </div>
                   ))}
+                  {fieldError("category")}
                 </fieldset>
 
                 {kind === "ingreso" && (
@@ -500,7 +563,9 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
                         <label className="field">
                           <span>Monto bruto</span>
                           <input inputMode="decimal" maxLength={18} value={gross} placeholder={amount || "Igual al monto"}
+                                 data-field="gross" {...invalid("gross")}
                                  onChange={(e) => { setGross(amountChange(e)); setGrossTouched(true); }} />
+                          {fieldError("gross")}
                         </label>
                       </>
                     )}
@@ -540,7 +605,8 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
               </label>
             </div>
 
-            {error && <p className="form-error" role="alert">{error}</p>}
+            {/* Los errores de un campo van bajo ese campo; aquí, los del servidor o la conexión. */}
+            {error && !errorField && <p className="form-error" role="alert">{error}</p>}
             {duplicate && (
               <div className="duplicate" role="alert" ref={duplicateBox}>
                 <p>
@@ -579,17 +645,20 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
   );
 }
 
-function PlaceChips({ legend, places, selected, onSelect, empty }: {
+function PlaceChips({ legend, places, selected, onSelect, empty, field, error }: {
   legend: string;
   places: Place[];
   selected: string;
   onSelect: (place: Place) => void;
   empty?: string;
+  field?: Field;
+  error?: ReactNode;
 }) {
   // La moneda solo se marca si hay lugares en colones y en dólares.
   const mixed = new Set(places.map((p) => p.currency)).size > 1;
   return (
-    <fieldset className="chips">
+    <fieldset className="chips" data-field={field}
+              {...(error && field ? { "aria-invalid": true, "aria-describedby": `error-${field}` } : {})}>
       <legend>{legend}</legend>
       {places.length === 0 && empty && <p className="muted small">{empty}</p>}
       <div className="chip-row">
@@ -599,6 +668,7 @@ function PlaceChips({ legend, places, selected, onSelect, empty }: {
           </button>
         ))}
       </div>
+      {error}
     </fieldset>
   );
 }

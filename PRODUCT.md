@@ -184,3 +184,6 @@ y el dinero personal, facturas y tiquetes, historia, «¿Voy bien?», notificaci
 | 2026-11-27 | Tema elegible en Perfil (Automático, Claro, Oscuro), guardado por persona | Cada quien lo usa a su gusto, en todos sus dispositivos | No |
 | 2026-11-27 | «Cerca del límite» en naranja tostado | Recomendada, sin respuesta explícita | Sí |
 | 2026-11-28 | Letras: IBM Plex Serif (títulos y montos) + IBM Plex Sans (todo lo demás), empaquetadas en la app | Hechas para datos, serenas, una sola familia | No |
+| 2026-11-28 | Al anotar, la app confirma con un aviso abajo («Anotado: ₡12.500 en Súper.», 4 s, con «Ver»), en el lugar de «Deshacer» y sin taparlo | Se nota sin estorbar; elegida entre aviso abajo y botón que confirma | No |
+| 2026-11-28 | Mensajes: el error de un dato va bajo su campo con ícono y texto, y el foco salta ahí; sin internet no se manda a la pantalla de entrar, sino a «No hay conexión» con «Reintentar»; si una pantalla falla, «Algo salió mal» en vez de pantalla en blanco | Que una persona poco técnica sepa qué pasó y qué hacer; nunca se pierde lo escrito | No |
+| 2026-11-28 | Los errores de pantalla solo se escriben en la consola del navegador (no se envían al servidor) | Sin datos que salgan del teléfono; se puede revisar después | Sí |

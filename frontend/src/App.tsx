@@ -15,6 +15,7 @@ import { More } from "./screens/More";
 import { Debts } from "./screens/Debts";
 import { Privacy } from "./screens/Privacy";
 import { useApp } from "./state";
+import { Unreachable } from "./components/Problem";
 
 export function App() {
   const { session } = useApp();
@@ -33,6 +34,7 @@ export function App() {
   if (session.kind === "loading") {
     return <div className="boot" aria-busy="true"><span className="boot-mark">Casa A&amp;G</span></div>;
   }
+  if (session.kind === "unreachable") return <Unreachable reason={session.reason} />;
   if (session.kind === "anonymous") return <Login />;
   if (session.kind === "enrolling") return <Enroll />;
 
