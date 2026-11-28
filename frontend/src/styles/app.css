@@ -962,18 +962,27 @@ details.more summary {
   text-align: left;
 }
 
+/* La marca (DESIGN.md → Ícono): los dos arcos en tinta y La casa en arena dorada. */
 .mark {
-  width: 120px;
-  height: 60px;
+  width: 96px;
+  height: auto;
+  aspect-ratio: 268 / 248;
 }
 
-.roof {
+.mark.small {
+  width: 64px;
+}
+
+.mark-house {
+  fill: var(--highlight);
+}
+
+.mark-arcs {
   fill: none;
-  stroke: var(--accent);
-  stroke-width: 5;
-  stroke-linecap: round;
+  stroke: var(--ink);
+  stroke-width: 18;
   stroke-linejoin: round;
-  stroke-dasharray: 120;
+  stroke-dasharray: 1;
   stroke-dashoffset: 0;
 }
 
@@ -1045,7 +1054,9 @@ details.more summary {
 .boot {
   min-height: 100dvh;
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s4);
 }
 
 .boot-mark {

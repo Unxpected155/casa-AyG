@@ -76,6 +76,7 @@ trazo lino (`--on-structure`), dorado (`--highlight`): el mismo punto de luz de 
 - Original: `docs/icono/icono.svg` (cuadro completo, 512). El dibujo cabe en la zona segura (círculo
   del 80 %), así que el mismo arte sirve de ícono normal y de *maskable*.
 - `frontend/public/favicon.svg`: esquinas redondeadas y trazo más grueso para que se lea a 16 px.
+- Dentro de la app (entrada, «Cargando», crear passkey): la marca sin fondo (`components/Mark.tsx`), arcos en `--ink` y La casa en `--highlight`. En la entrada los arcos se trazan una vez y el dorado aparece al final.
 - Insignia de los avisos (`icons/badge-96.png`, desde `docs/icono/insignia.svg`): blanco sobre transparente.
 - PNG: 192, 512, maskable 512 y apple-touch 180, sin transparencia. Si cambia el dibujo, se
   regeneran todos desde los SVG.

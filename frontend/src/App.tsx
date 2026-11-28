@@ -16,6 +16,7 @@ import { Debts } from "./screens/Debts";
 import { Privacy } from "./screens/Privacy";
 import { useApp } from "./state";
 import { Unreachable } from "./components/Problem";
+import { Mark } from "./components/Mark";
 
 export function App() {
   const { session } = useApp();
@@ -32,7 +33,7 @@ export function App() {
   // Pública: se ve con o sin sesión.
   if (route === "/privacidad") return <Privacy />;
   if (session.kind === "loading") {
-    return <div className="boot" aria-busy="true"><span className="boot-mark">Casa A&amp;G</span></div>;
+    return <div className="boot" aria-busy="true"><Mark className="small" /><span className="boot-mark">Casa A&amp;G</span></div>;
   }
   if (session.kind === "unreachable") return <Unreachable reason={session.reason} />;
   if (session.kind === "anonymous") return <Login />;
