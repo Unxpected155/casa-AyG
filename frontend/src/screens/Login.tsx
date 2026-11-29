@@ -54,7 +54,7 @@ export function Login() {
       <div className="cover" ref={cover}>
         <Mark />
         <h1 className="cover-title">Casa A&amp;G</h1>
-        <p className="cover-sub">Las cuentas de la casa.</p>
+        <p className="cover-sub">Tu dinero, con calma.</p>
 
         {passkeysSupported() ? (
           <button type="button" className="button primary large" onClick={enter} disabled={busy}>
