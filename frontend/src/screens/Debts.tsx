@@ -243,7 +243,11 @@ function DebtForm({ debt, creditors, onDone }: { debt?: Debt; creditors: string[
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmForgive, setConfirmForgive] = useState(false);
   const locked = Boolean(debt && debt.paid > 0);
-  const extrasOpen = Boolean(debt && (debt.paidBefore > 0 || debt.installment != null));
+  const extrasOpen = Boolean(debt && debt.installment != null);
+  // Lo que queda, al momento: la deuda menos lo que ya pagó antes de anotarla.
+  const amountValue = Number(parseAmount(amount) ?? NaN);
+  const beforeValue = paidBefore.trim() ? Number(parseAmount(paidBefore) ?? NaN) : 0;
+  const leftPreview = amountValue > 0 && beforeValue > 0 && beforeValue < amountValue ? amountValue - beforeValue : null;
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -339,6 +343,17 @@ function DebtForm({ debt, creditors, onDone }: { debt?: Debt; creditors: string[
           </div>
         </div>
       </div>
+      {/* «Ya llevo algo pagado» está a la vista: es común anotar una deuda que ya va avanzada. */}
+      <label className="field">
+        <span>Ya pagado (opcional)</span>
+        <input inputMode="decimal" value={paidBefore} maxLength={18} onChange={(e) => setPaidBefore(amountChange(e))}
+               placeholder="0" aria-describedby="paid-before-hint" />
+      </label>
+      <p className="hint" id="paid-before-hint">
+        {leftPreview !== null
+          ? <>Te quedan <strong className="figure">{money(leftPreview, currency, true)}</strong>. Lo ya pagado no cuenta como gasto de este mes: esa plata salió antes.</>
+          : "Si ya le pagaste una parte antes de anotarla, ponla aquí: se rebaja de lo que falta."}
+      </p>
       <div className="field-row">
         <label className="field grow">
           <span>Desde cuándo</span>
@@ -351,13 +366,7 @@ function DebtForm({ debt, creditors, onDone }: { debt?: Debt; creditors: string[
       </div>
       {dueDate && <p className="hint">Te aviso el día antes y ese día, si todavía falta algo.</p>}
       <details className="more debt-extras" open={extrasOpen}>
-        <summary>¿Ya le pagaste algo o acordaron cuotas?</summary>
-        <label className="field">
-          <span>Ya le pagaste, antes de anotarla</span>
-          <input inputMode="decimal" value={paidBefore} maxLength={18} onChange={(e) => setPaidBefore(amountChange(e))}
-                 placeholder="20.000" aria-describedby="paid-before-hint" />
-        </label>
-        <p className="hint" id="paid-before-hint">Rebaja lo que falta, pero no cuenta como gasto de este mes: esa plata salió antes.</p>
+        <summary>¿Acordaron cuotas?</summary>
         <div className="field-row">
           <label className="field grow">
             <span>Cuota acordada</span>
