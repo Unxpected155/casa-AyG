@@ -69,12 +69,12 @@ public class HistoryService {
         int cutoffDay = YearMonth.from(today).equals(month) ? today.getDayOfMonth() : 31;
         List<Cell> cells = jdbc.sql("""
                 WITH crc AS (
-                    SELECT date_trunc('month', t.tx_date)::date AS m, c.id, c.name, c.category_group,
-                           extract(day FROM t.tx_date) AS d,
+                    SELECT t.budget_month AS m, c.id, c.name, c.category_group,
+                           CASE WHEN t.next_month THEN 1 ELSE extract(day FROM t.tx_date) END AS d,
                            CASE WHEN t.currency = 'CRC' THEN t.amount
                                 ELSE COALESCE(t.amount * usd_sell_rate(t.tx_date), 0) END AS amount
                       FROM transaction t JOIN category c ON c.id = t.category_id
-                     WHERE t.space_id = ? AND t.tx_date >= ? AND t.tx_date < ?)
+                     WHERE t.space_id = ? AND t.budget_month >= ? AND t.budget_month < ?)
                 SELECT m, id, name, category_group, sum(amount) AS amount,
                        COALESCE(sum(amount) FILTER (WHERE d <= ?), 0) AS to_day
                   FROM crc GROUP BY 1, 2, 3, 4""")

@@ -59,6 +59,24 @@ export function monthLabel(ym: YearMonth): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
+/** «diciembre» para "2026-11-27": el mes que sigue al de esa fecha. */
+export function followingMonthName(iso: string): string {
+  const d = parseDate(iso);
+  return monthName.format(new Date(d.getFullYear(), d.getMonth() + 1, 1));
+}
+
+/** El mes de esa fecha, en minúscula: «diciembre» para "2026-12-01". */
+export function monthNameOf(iso: string): string {
+  return monthName.format(parseDate(iso));
+}
+
+/** Los últimos 7 días del mes: cuando un pago suele ser para el mes que viene. */
+export function inLastWeekOfMonth(iso: string): boolean {
+  const d = parseDate(iso);
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return d.getDate() > last - 7;
+}
+
 /** "2026-11-16" → fecha local (sin desfase de zona horaria). */
 export function parseDate(iso: string): Date {
   const [y, m, d] = iso.split("-").map(Number);

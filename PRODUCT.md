@@ -35,6 +35,11 @@ y con calma en la noche (revisar cómo va el mes).
 - **Te sobra:** lo disponible menos lo que falta gastar del presupuesto del mes, los pagos
   fijos pendientes y las cuotas de deudas pendientes. Es lo que se puede usar sin tocar lo
   ahorrado ni lo planeado.
+- **«Es para el mes siguiente»:** un movimiento puede contar en el presupuesto del mes que
+  viene (el salario del último día hábil, y el diezmo o el alquiler que se pagan con él). El
+  saldo de la cuenta sigue la fecha real; el presupuesto, el resumen, el ahorro del mes, los
+  avisos, los pagos fijos, las cuotas y el cierre de La casa lo cuentan en el mes siguiente.
+  La casilla sale siempre en los ingresos y, en los últimos 7 días del mes, también en los gastos.
 
 ### Ahorro
 - El ahorro es una transferencia hacia un lugar de ahorro, no un gasto.
@@ -72,6 +77,8 @@ y con calma en la noche (revisar cómo va el mes).
 
 ### Deudas
 - Lo que falta sale de los abonos (y de lo pagado antes y lo perdonado).
+- Un gasto en «Pago de deudas» siempre es un abono: al anotarlo se elige a cuál deuda va. Si no
+  hay deudas anotadas, la app pide anotarla primero en Deudas.
 - Con fecha límite: «Necesitas ₡X al mes para terminar a tiempo; tu promedio es ₡Y», con estado.
 - Sin fecha límite: lo que llevas, lo que falta, y «a tu ritmo terminarías en…» como estimado.
 
@@ -203,3 +210,6 @@ y el dinero personal, facturas y tiquetes, historia, «¿Voy bien?», notificaci
 | 2026-11-30 | Primer día: entrar, cuentas y pagos fijos; lo demás «cuando lo necesites» | Lo mínimo para empezar sin abrumar | No |
 | 2026-11-30 | Ritmo: anotar cuando pase algo (no diario), revisar cada semana, cerrar cada mes | Hay días sin movimientos | No |
 | 2026-11-30 | Guía interactiva: asistente de preguntas el primer día + globos cortos; se vuelve a ver en Más → Guía | Lo más fácil para alguien nuevo | No |
+| 2026-11-30 | Salario de fin de mes: casilla «Es para el mes siguiente» (opción B) en lugar de fecharlo el día 1 | El salario del último día hábil es para vivir el mes siguiente; el saldo sigue la fecha real | No |
+| 2026-11-30 | La casilla también sale en los gastos de los últimos 7 días del mes | Para que el diezmo y el alquiler pagados con ese salario calcen con el presupuesto del mes siguiente | Sí |
+| 2026-11-30 | Al anotar un gasto en «Pago de deudas», la app pregunta «¿A cuál deuda?» y el abono rebaja lo que falta; sin deudas, pide anotarla primero | Antes ese gasto no rebajaba ninguna deuda y confundía | No |

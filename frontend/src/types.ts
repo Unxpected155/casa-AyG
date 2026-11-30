@@ -62,6 +62,10 @@ export interface Transaction {
   fromClose: boolean;
   /** La deuda que abona (V22), o null. */
   debtId: string | null;
+  /** «Es para el mes siguiente» (V32): cuenta en el presupuesto del mes siguiente. */
+  nextMonth: boolean;
+  /** El mes de presupuesto donde cuenta, «2026-12-01». */
+  budgetMonth: string;
 }
 
 export interface HistoryMonth {

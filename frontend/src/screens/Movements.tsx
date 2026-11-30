@@ -4,7 +4,7 @@ import { EntrySheet } from "../components/EntrySheet";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { useUndo } from "../components/Undo";
-import { dayLabel, initials, money } from "../format";
+import { dayLabel, initials, money, monthNameOf } from "../format";
 import { gsap, useGSAP, whenMotionAllowed } from "../motion";
 import { navigate } from "../router";
 import { useApp } from "../state";
@@ -232,6 +232,7 @@ export function Movements() {
                           {c?.name ?? "Categoría"}
                           {placeName(t.placeId) ? <> · {placeName(t.placeId)}</> : t.paymentMethod && <> · {t.paymentMethod}</>}
                           {t.beforeMerge && <> · antes de la boda</>}
+                          {t.nextMonth && <> · <span className="tag">para {monthNameOf(t.budgetMonth)}</span></>}
                           {t.debtId && <> · <span className="tag">abono{debtName(t.debtId) ? ` a ${debtName(t.debtId)}` : ""}</span></>}
                         </span>
                       </span>

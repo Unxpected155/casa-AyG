@@ -271,7 +271,7 @@ public class HouseholdService {
                 SELECT COALESCE(sum(t.amount) FILTER (WHERE c.category_group = 'INGRESO'), 0),
                        COALESCE(sum(t.amount) FILTER (WHERE c.category_group <> 'INGRESO'), 0)
                   FROM transaction t JOIN category c ON c.id = t.category_id
-                 WHERE t.space_id = ? AND t.currency = 'CRC' AND t.tx_date >= ? AND t.tx_date < ?""")
+                 WHERE t.space_id = ? AND t.currency = 'CRC' AND t.budget_month >= ? AND t.budget_month < ?""")
             .params(familyId, month.atDay(1), month.plusMonths(1).atDay(1))
             .query((rs, n) -> new Flow(rs.getBigDecimal(1), rs.getBigDecimal(2))).single();
         // Lo que se movió a un CDP o a una meta de la casa: lo ahorrado sale ANTES de calcular lo

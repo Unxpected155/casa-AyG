@@ -56,10 +56,17 @@ public class TransactionService {
      * {@code tithe}: este ingreso debe diezmo (V25: queda en «Diezmo por dar»; no se anota el gasto solo).
      * {@code recurringId}: el pago fijo que se está pagando (solo al anotar).
      * {@code debtId}: la deuda que se está abonando (solo al anotar; luego no cambia).
+     * {@code nextMonth}: cuenta en el presupuesto del mes siguiente (V32); el saldo sigue la fecha.
      */
     public record TransactionData(UUID categoryId, LocalDate date, Description description, Money money,
                                   String paymentMethod, UUID placeId, BigDecimal gross, boolean tithe,
-                                  UUID recurringId, UUID debtId) {
+                                  UUID recurringId, UUID debtId, boolean nextMonth) {
+
+        public TransactionData(UUID categoryId, LocalDate date, Description description, Money money,
+                               String paymentMethod, UUID placeId, BigDecimal gross, boolean tithe,
+                               UUID recurringId, UUID debtId) {
+            this(categoryId, date, description, money, paymentMethod, placeId, gross, tithe, recurringId, debtId, false);
+        }
 
         public TransactionData(UUID categoryId, LocalDate date, Description description, Money money,
                                String paymentMethod, UUID placeId, BigDecimal gross, boolean tithe,
@@ -87,7 +94,8 @@ public class TransactionService {
                                   BigDecimal amount, Money.Currency currency, String paymentMethod,
                                   String source, UUID createdBy, boolean beforeMerge, UUID placeId,
                                   BigDecimal grossAmount, UUID titheOf, UUID titheId, UUID recurringId,
-                                  boolean fromClose, UUID debtId, boolean titheOwed) {}
+                                  boolean fromClose, UUID debtId, boolean titheOwed,
+                                  boolean nextMonth, LocalDate budgetMonth) {}
 
     /**
      * Lo que se sugiere al anotar: la categoría que se usó antes con esa descripción, el último
@@ -117,7 +125,7 @@ public class TransactionService {
         created_by, origin_space_id IS NOT NULL AS before_merge, place_id, gross_amount, tithe_of,
         (SELECT d.id FROM transaction d WHERE d.tithe_of = transaction.id) AS tithe_id, recurring_id,
         EXISTS (SELECT 1 FROM month_close_item i WHERE i.tx_id = transaction.id) AS from_close, debt_id,
-        tithe_owed""";
+        tithe_owed, next_month, budget_month""";
 
     @Transactional(readOnly = true)
     public Page list(UUID spaceId, YearMonth month, int page, int size) {
@@ -223,12 +231,12 @@ public class TransactionService {
         UUID id = jdbc.sql("""
                 INSERT INTO transaction (space_id, created_by, category_id, tx_date, description, amount,
                                          currency, payment_method, source, dedup_hash, place_id, gross_amount,
-                                         recurring_id, debt_id, tithe_owed)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""")
+                                         recurring_id, debt_id, tithe_owed, next_month)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""")
             .params(spaceId, CurrentUser.require(), data.categoryId(), data.date(), data.description().value(),
                 data.money().amount(), data.money().currency().name(), data.paymentMethod(), source, dedupHash,
                 data.placeId(), income ? data.gross() : null, data.recurringId(), data.debtId(),
-                income && data.tithe())
+                income && data.tithe(), data.nextMonth())
             .query(UUID.class).single();
         return find(spaceId, id);
     }
@@ -249,17 +257,18 @@ public class TransactionService {
         UUID debt = linked.get(0);
         if (debt != null) {
             requireDebtPayment(spaceId, new TransactionData(data.categoryId(), data.date(), data.description(),
-                data.money(), data.paymentMethod(), data.placeId(), data.gross(), data.tithe(), null, debt), income, id);
+                data.money(), data.paymentMethod(), data.placeId(), data.gross(), data.tithe(), null, debt,
+                data.nextMonth()), income, id);
         }
         requirePlaceChosen(data);
         int rows = jdbc.sql("""
                 UPDATE transaction SET category_id = ?, tx_date = ?, description = ?, amount = ?, currency = ?,
                                        payment_method = ?, place_id = ?, gross_amount = ?, tithe_owed = ?,
-                                       updated_at = now()
+                                       next_month = ?, updated_at = now()
                  WHERE id = ? AND space_id = ?""")
             .params(data.categoryId(), data.date(), data.description().value(), data.money().amount(),
                 data.money().currency().name(), data.paymentMethod(), data.placeId(), income ? data.gross() : null,
-                income && data.tithe(), id, spaceId)
+                income && data.tithe(), data.nextMonth(), id, spaceId)
             .update();
         if (rows == 0) {
             throw new NotFoundException();
@@ -269,9 +278,11 @@ public class TransactionService {
         UUID tithe = find(spaceId, id).titheId();
         if (data.tithe() && tithe != null) {
             jdbc.sql("""
-                    UPDATE transaction SET tx_date = ?, amount = ?, currency = ?, place_id = ?, updated_at = now()
+                    UPDATE transaction SET tx_date = ?, amount = ?, currency = ?, place_id = ?, next_month = ?,
+                                           updated_at = now()
                      WHERE id = ? AND space_id = ?""")
-                .params(data.date(), titheAmount(data), data.money().currency().name(), data.placeId(), tithe, spaceId)
+                .params(data.date(), titheAmount(data), data.money().currency().name(), data.placeId(),
+                    data.nextMonth(), tithe, spaceId)
                 .update();
         } else if (tithe != null) {
             jdbc.sql("DELETE FROM transaction WHERE id = ? AND space_id = ?").params(tithe, spaceId).update();
@@ -417,6 +428,7 @@ public class TransactionService {
             rs.getString("source"), rs.getObject("created_by", UUID.class), rs.getBoolean("before_merge"),
             rs.getObject("place_id", UUID.class), rs.getBigDecimal("gross_amount"), rs.getObject("tithe_of", UUID.class),
             rs.getObject("tithe_id", UUID.class), rs.getObject("recurring_id", UUID.class), rs.getBoolean("from_close"),
-            rs.getObject("debt_id", UUID.class), rs.getBoolean("tithe_owed"));
+            rs.getObject("debt_id", UUID.class), rs.getBoolean("tithe_owed"), rs.getBoolean("next_month"),
+            rs.getObject("budget_month", LocalDate.class));
     }
 }

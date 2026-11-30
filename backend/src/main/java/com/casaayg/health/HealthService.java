@@ -202,7 +202,7 @@ public class HealthService {
                     SELECT COALESCE(sum(CASE WHEN t.currency = 'CRC' THEN t.amount
                                              ELSE COALESCE(t.amount * usd_sell_rate(t.tx_date), 0) END), 0)
                       FROM transaction t JOIN category c ON c.id = t.category_id
-                     WHERE t.space_id = ? AND c.category_group = 'INGRESO' AND t.tx_date >= ? AND t.tx_date < ?""")
+                     WHERE t.space_id = ? AND c.category_group = 'INGRESO' AND t.budget_month >= ? AND t.budget_month < ?""")
                 .params(spaceId, m.atDay(1), m.plusMonths(1).atDay(1)).query(BigDecimal.class).single();
             BigDecimal saved = jdbc.sql("SELECT period_savings_net_crc(?, ?, ?)")
                 .params(spaceId, m.atDay(1), m.plusMonths(1).atDay(1)).query(BigDecimal.class).single();
