@@ -1739,6 +1739,25 @@ details.more summary {
   margin: 0;
 }
 
+/* «Es para el mes siguiente»: la casilla con su explicación debajo, alineada al texto. */
+.check.next-month {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  margin-top: var(--s2);
+  padding: var(--s3) 0;
+}
+
+.check.next-month input {
+  flex: none;
+  margin-top: 2px;
+}
+
+.check.next-month > span {
+  display: grid;
+  gap: 2px;
+}
+
 .cdp {
   display: grid;
   gap: var(--s3);

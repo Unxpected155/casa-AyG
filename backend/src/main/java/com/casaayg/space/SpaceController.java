@@ -93,7 +93,7 @@ class SpaceController {
                        t.payment_method AS "paymentMethod", t.source, t.category_id AS "categoryId",
                        u.display_name AS "createdBy", t.origin_space_id IS NOT NULL AS "beforeMerge",
                        t.place_id AS "placeId", t.gross_amount AS "grossAmount", t.tithe_of AS "titheOf",
-                       t.recurring_id AS "recurringId", t.debt_id AS "debtId"
+                       t.recurring_id AS "recurringId", t.debt_id AS "debtId", t.next_month AS "nextMonth"
                   FROM transaction t JOIN app_user u ON u.id = t.created_by
                  WHERE t.space_id = ? ORDER BY t.tx_date, t.created_at""").param(spaceId).query().listOfRows();
         var places = jdbc.sql("""

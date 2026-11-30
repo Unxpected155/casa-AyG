@@ -73,7 +73,7 @@ public class SummaryService {
                            CASE WHEN currency = 'USD' THEN amount
                                 ELSE amount / usd_sell_rate(tx_date) END AS amount_usd
                       FROM transaction
-                     WHERE space_id = ? AND tx_date >= ? AND tx_date < ?
+                     WHERE space_id = ? AND budget_month >= ? AND budget_month < ?
                 )
                 SELECT c.id, c.name, c.category_group,
                        coalesce(bl.planned_amount, 0) AS planned_crc,

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api, isNetworkError, messageOf } from "../api";
-import { amountChange, amountToInput, GROUP_LABEL, money, parseAmount, todayIso } from "../format";
+import { amountChange, amountToInput, followingMonthName, GROUP_LABEL, inLastWeekOfMonth, money, parseAmount, todayIso } from "../format";
 import { gsap, useGSAP, whenMotionAllowed } from "../motion";
 import { navigate } from "../router";
 import { useApp } from "../state";
@@ -9,11 +9,11 @@ import type { Currency, Group, Place, Suggestion, Transaction, TransactionPage, 
 import { orderedPlaces } from "./Balance";
 import { Icon } from "./Icon";
 import { useUndo } from "./Undo";
-import { useDebts } from "../debts";
+import { DEBT_CATEGORY, useDebts } from "../debts";
 
 type Kind = "gasto" | "ingreso" | "mover";
 /** El campo al que se refiere un error: el mensaje va debajo de él y el foco salta ahí. */
-type Field = "amount" | "place" | "from" | "to" | "category" | "description" | "gross";
+type Field = "amount" | "place" | "from" | "to" | "category" | "description" | "gross" | "debt";
 
 export interface EntrySheetProps {
   /** Movimiento a editar; sin él, es uno nuevo. */
@@ -75,7 +75,11 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
   // «Es un abono a…»: un gasto ya anotado se puede ligar a una deuda (o soltar). No aplica al
   // diezmo, a un pago fijo ni a lo que anotó el cierre del mes.
   const linkable = Boolean(editing && !editing.titheOf && !editing.recurringId && !editing.fromClose);
-  const { debts } = useDebts(linkable);
+  // Un gasto nuevo en «Pago de deudas» pregunta a cuál deuda va: así el abono rebaja lo que falta
+  // (PRODUCT.md, Decisiones 2026-11-30). Pagar un pago fijo o abonar desde Deudas ya lo sabe.
+  const askDebt = !editing && !preset && kind === "gasto"
+    && categories.find((c) => c.id === categoryId)?.name === DEBT_CATEGORY;
+  const { debts } = useDebts(linkable || askDebt);
   const [debtId, setDebtId] = useState(editing?.debtId ?? "");
   const debtOptions = (debts ?? []).filter((d) => d.id === editing?.debtId || (d.remaining > 0 && d.currency === currency));
   const chosenDebt = debtOptions.find((d) => d.id === debtId);
@@ -93,6 +97,10 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
   // Diezmo (PRODUCT.md): apagado por defecto; cada ingreso decide si aplica (un préstamo que te
   // devuelven, por ejemplo, no lleva diezmo). Al editar, según si ya lo debía.
   const [tithe, setTithe] = useState(editing ? editing.titheOwed || Boolean(editing.titheId) : false);
+  // «Es para el mes siguiente» (V32): el salario del último día hábil es para vivir el mes que
+  // viene. Se ofrece en los ingresos y, en los últimos 7 días del mes, también en los gastos (el
+  // diezmo o el alquiler que se pagan con ese salario).
+  const [nextMonth, setNextMonth] = useState(editing?.nextMonth ?? false);
   const [gross, setGross] = useState(editing?.grossAmount ? amountToInput(editing.grossAmount) : "");
   const [grossTouched, setGrossTouched] = useState(Boolean(editing));
   // El diezmo se calcula mientras escribes, sobre el bruto si lo hay.
@@ -242,7 +250,7 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
   useEffect(() => {
     setError(null);
     setErrorField(null);
-  }, [amount, description, categoryId, placeId, from, to, gross, kind]);
+  }, [amount, description, categoryId, placeId, from, to, gross, kind, debtId]);
 
   // El foco salta al campo con el error (el lector de pantalla lee su mensaje).
   useEffect(() => {
@@ -288,6 +296,10 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
         return fail("amount", `Solo faltan ${money(preset.max, currency, true)}. Escribe ese monto o uno menor.`);
       }
       if (preset?.debtId && Number(parsed) === 0) return fail("amount", "El abono tiene que ser mayor que cero.");
+      if (askDebt && debts && debts.length > 0 && !debtId) return fail("debt", "Elige a cuál deuda va este abono.");
+      if (askDebt && debts && debtOptions.length === 0) {
+        return fail("debt", "Primero anota la deuda en Deudas; así cada abono rebaja lo que falta.");
+      }
       if (kind === "gasto" && debtRoom != null && Number(parsed) > debtRoom) {
         return fail("amount", `A esa deuda solo le faltan ${money(debtRoom, currency, true)}. Escribe ese monto o uno menor.`);
       }
@@ -312,7 +324,8 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
                        paymentMethod: editing?.paymentMethod ?? null, placeId,
                        grossAmount: income ? parsedGross : null, tithe: income && tithe,
                        recurringId: editing ? undefined : preset?.recurringId ?? null,
-                       debtId: editing ? undefined : preset?.debtId ?? null };
+                       debtId: editing ? undefined : preset?.debtId ?? (askDebt && debtId ? debtId : null),
+                       nextMonth: showNextMonth && nextMonth };
         if (editing) {
           const before = editing.debtId ?? null;
           const after = kind === "gasto" && debtId ? debtId : null;
@@ -376,6 +389,8 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
   const placeName = (id: string) => places.find((p) => p.id === id)?.name ?? "una cuenta";
   const title = editingTransfer ? "Dinero movido" : editing ? "Editar movimiento" : preset ? preset.title ?? `Pagar ${preset.description}` : "Anotar";
   const destinations = activePlaces.filter((p) => p.id !== from && (!fromPlace || p.currency === fromPlace.currency));
+  const showNextMonth = kind !== "mover" && !preset?.debtId
+    && (kind === "ingreso" || inLastWeekOfMonth(date) || Boolean(editing?.nextMonth));
 
   // Portal a <body> para que la hoja no dependa de la página que la abre (el top layer de
   // <dialog> ya la saca de cualquier ancestro con transform).
@@ -574,6 +589,37 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
                 {editing?.titheOf && (
                   <p className="muted small">Este diezmo se anotó con su ingreso: si cambias el ingreso, se ajusta solo.</p>
                 )}
+                {askDebt && debts && (debtOptions.length > 0 ? (
+                  <label className="field" data-field="debt">
+                    <span>¿A cuál deuda?</span>
+                    <select value={debtId} onChange={(e) => setDebtId(e.target.value)} {...invalid("debt")}
+                            aria-describedby={debtRoom != null ? "debt-room" : undefined}>
+                      <option value="">Elige la deuda</option>
+                      {debtOptions.map((d) => (
+                        <option key={d.id} value={d.id}>{d.creditor} · {d.concept}</option>
+                      ))}
+                    </select>
+                    {debtRoom != null && (
+                      <span className="hint" id="debt-room">
+                        {(() => {
+                          const left = debtRoom - Number(parseAmount(amount) ?? 0);
+                          return left >= 0
+                            ? `Le quedarán ${money(left, currency, true)} de ${money(chosenDebt!.amount, currency, true)}.`
+                            : `A esa deuda solo le faltan ${money(debtRoom, currency, true)}.`;
+                        })()}
+                      </span>
+                    )}
+                    {fieldError("debt")}
+                  </label>
+                ) : (
+                  <div className="notice" data-field="debt">
+                    <p>Para que este pago rebaje lo que debes, primero anota la deuda en Deudas.</p>
+                    <button type="button" className="button secondary small" onClick={() => { onClose(); navigate("/deudas"); }}>
+                      Ir a Deudas
+                    </button>
+                    {fieldError("debt")}
+                  </div>
+                ))}
                 {kind === "gasto" && linkable && debtOptions.length > 0 && (
                   <label className="field">
                     <span>Es un abono a</span>
@@ -604,6 +650,20 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
                 <input type="date" value={date} min="2000-01-01" onChange={(e) => setDate(e.target.value)} />
               </label>
             </div>
+            {showNextMonth && (
+              <label className="check next-month">
+                <input type="checkbox" checked={nextMonth} onChange={(e) => setNextMonth(e.target.checked)}
+                       aria-describedby="next-month-help" />
+                <span>
+                  Es para el mes siguiente
+                  <span className="muted small" id="next-month-help">
+                    {nextMonth
+                      ? `Cuenta en el presupuesto de ${followingMonthName(date)}. El saldo de tu cuenta ${kind === "ingreso" ? "sube" : "baja"} en la fecha de arriba.`
+                      : `Márcalo si es para vivir ${followingMonthName(date)}, como el salario de fin de mes.`}
+                  </span>
+                </span>
+              </label>
+            )}
 
             {/* Los errores de un campo van bajo ese campo; aquí, los del servidor o la conexión. */}
             {error && !errorField && <p className="form-error" role="alert">{error}</p>}

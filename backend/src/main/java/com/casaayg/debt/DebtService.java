@@ -112,7 +112,7 @@ public class DebtService {
           FROM debt d
           LEFT JOIN LATERAL (
                SELECT sum(t.amount) AS paid, count(*) AS n, max(t.tx_date) AS last_on,
-                      sum(t.amount) FILTER (WHERE date_trunc('month', t.tx_date) = date_trunc('month', ?::date)) AS this_month
+                      sum(t.amount) FILTER (WHERE t.budget_month = date_trunc('month', ?::date)::date) AS this_month
                  FROM transaction t WHERE t.debt_id = d.id AND t.space_id = d.space_id) p ON true
         """;
 

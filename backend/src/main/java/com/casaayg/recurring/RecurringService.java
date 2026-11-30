@@ -69,7 +69,7 @@ public class RecurringService {
                   LEFT JOIN LATERAL (
                        SELECT t.id, t.amount, t.tx_date FROM transaction t
                         WHERE t.recurring_id = r.id AND t.space_id = r.space_id
-                          AND t.tx_date >= ? AND t.tx_date < ?
+                          AND t.budget_month >= ? AND t.budget_month < ?
                         ORDER BY t.tx_date DESC LIMIT 1) t ON true
                  WHERE r.space_id = ?
                  ORDER BY r.active DESC, r.due_day NULLS LAST, lower(r.name)""")
