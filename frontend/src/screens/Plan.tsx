@@ -244,7 +244,7 @@ function Categories({ categories, readOnly, spaceId, onChange }: {
   };
 
   return (
-    <details className="plan more-section">
+    <details className="block plan more-section">
       <summary>
         <span className="section-title">Editar categorías</span>
         <span className="muted small">{categories.filter((c) => c.active).length} en uso · toca una para cambiarla</span>
