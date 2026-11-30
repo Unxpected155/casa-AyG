@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, messageOf, withPasskeyConfirm } from "../api";
 import { isReserved } from "../components/Balance";
 import { Changes } from "../components/Changes";
+import { Hint } from "../components/Hint";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { amountChange, amountToInput, currentMonth, money, monthLabel, parseAmount, shiftMonth, todayIso, type YearMonth } from "../format";
@@ -262,6 +263,9 @@ function CloseMonth({ familyId, house, homePlaces, onDone, onError }: PartProps 
     return (
       <section className="block" aria-labelledby="close-title">
         <h2 id="close-title" className="section-title">Cerrar el mes</h2>
+        <Hint id="CERRAR_MES" title="Cerrar el mes">
+          Al terminar el mes, ciérralo aquí: queda la foto de cómo les fue y planean el siguiente.
+        </Hint>
         <p>
           {monthLabel(month)} se cierra al final del mes, desde el {closeFrom}: así cuenta todo lo que anoten.
           {preview && preview.perPerson > 0 && (
@@ -278,6 +282,9 @@ function CloseMonth({ familyId, house, homePlaces, onDone, onError }: PartProps 
   return (
     <section className="block" aria-labelledby="close-title">
       <h2 id="close-title" className="section-title">Cerrar el mes</h2>
+        <Hint id="CERRAR_MES" title="Cerrar el mes">
+          Al terminar el mes, ciérralo aquí: queda la foto de cómo les fue y planean el siguiente.
+        </Hint>
       <div className="close-month-nav">
         <button type="button" className="icon-button" aria-label="Mes anterior" disabled={!before(since, month)}
                 onClick={() => setMonth(shiftMonth(month, -1))}>

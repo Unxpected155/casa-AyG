@@ -53,6 +53,7 @@ export function More() {
       badge: pending },
     { route: "/historia", icon: "history", title: "Historia", detail: "Cómo van los meses y qué cambió contra tu promedio" },
     { route: "/cuenta", icon: "user", title: "Perfil y seguridad", detail: "Passkeys, avisos, tu cédula y tus datos" },
+    { route: "/guia", icon: "help", title: "Guía", detail: "Cómo empezar y cómo usar la app cada semana y cada mes" },
   ];
 
   const go = (item: Item) => {

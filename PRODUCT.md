@@ -110,6 +110,16 @@ Los cálculos son exactos y en código, sin IA.
 - Reparto mes a mes por prioridad: cada meta con fecha recibe lo que necesita para llegar a
   tiempo, mientras alcance; lo que sobra va a la meta más importante sin terminar.
 
+### Primer uso y ritmo (guía interactiva, definida el 2026-11-30)
+- **Primer día, lo mínimo:** (1) entrar: código, passkey y agregar la app a la pantalla de
+  inicio; (2) tus cuentas: dónde está el dinero hoy; (3) tus pagos fijos: con su día.
+- **Cuando lo necesites:** presupuesto, metas, deudas, CDP y diezmo, facturas, avisos, La casa.
+- **El ritmo:** cuando pase algo, anotarlo (no es diario: hay días sin movimientos); cada semana,
+  revisar «¿Voy bien?», facturas y movimientos; cada mes, cerrar el mes y planear el siguiente.
+- **Guía dentro de la app, interactiva:** un asistente de preguntas el primer día que deja
+  listas las cuentas y los pagos fijos (se puede saltar), y globos cortos la primera vez que se
+  abren Anotar, «¿Voy bien?» y Cerrar el mes. Todo se vuelve a ver en Más → Guía.
+
 ### Notificaciones push
 - Nunca llevan montos en el texto.
 - Tipos:
@@ -190,3 +200,6 @@ y el dinero personal, facturas y tiquetes, historia, «¿Voy bien?», notificaci
 | 2026-11-28 | Ícono «Los dos y la casa»: dos arcos que se cruzan, lo compartido en dorado, sobre cacao | Cuenta la idea propia de la app (cada quien con su espacio y en medio La casa) y usa la paleta actual | No |
 | 2026-11-28 | Pantalla de entrada «Serena»: los dos arcos del ícono sobre el lino (en lugar del techito), que se trazan una vez al abrir; la misma marca en «Cargando» y al crear la passkey | El cambio más tranquilo; elegida entre tres opciones (serena, el ícono con su fondo cacao, portada de cacao) | No |
 | 2026-11-29 | La frase de la entrada (y la descripción de la app) es «Tu dinero, con calma.» en lugar de «Las cuentas de la casa.» | Dice cómo se siente usar la app y sirve igual para una persona sola o en pareja; elegida entre tres | No |
+| 2026-11-30 | Primer día: entrar, cuentas y pagos fijos; lo demás «cuando lo necesites» | Lo mínimo para empezar sin abrumar | No |
+| 2026-11-30 | Ritmo: anotar cuando pase algo (no diario), revisar cada semana, cerrar cada mes | Hay días sin movimientos | No |
+| 2026-11-30 | Guía interactiva: asistente de preguntas el primer día + globos cortos; se vuelve a ver en Más → Guía | Lo más fácil para alguien nuevo | No |

@@ -1,6 +1,8 @@
 import { useRef, type CSSProperties } from "react";
 import { money, monthLabel, parseDate } from "../format";
 import { gsap, useGSAP, whenMotionAllowed } from "../motion";
+import { useApp } from "../state";
+import { Hint } from "./Hint";
 import { navigate, type Route } from "../router";
 import type { Health } from "../types";
 import { Icon } from "./Icon";
@@ -32,6 +34,7 @@ const oneDecimal = new Intl.NumberFormat("es-CR", { maximumFractionDigits: 1 });
 export function VoyBien({ health }: { health: Health }) {
   const signals = [emergency(health), savings(health), debts(health), goals(health)];
   const scope = useRef<HTMLElement>(null);
+  const { hintsSeen } = useApp();
   // Las líneas se llenan una vez, como el subrayado de las categorías.
   useGSAP(() => whenMotionAllowed(() => {
     gsap.from(".rule-fill", { scaleX: 0, duration: 0.6, ease: "expo.out", stagger: 0.05, clearProps: "transform" });
@@ -39,6 +42,9 @@ export function VoyBien({ health }: { health: Health }) {
   return (
     <section className="health" aria-labelledby="health-title" ref={scope}>
       <h2 id="health-title" className="group-title">¿Voy bien?</h2>
+      <Hint id="VOY_BIEN" title="¿Voy bien?" when={hintsSeen.includes("ANOTAR")}>
+        Aquí ves tu fondo de emergencia, tu ahorro, tus deudas y tus metas. Míralo una vez por semana.
+      </Hint>
       <ul className="rows">
         {signals.map((s) => (
           <li key={s.key} className="row health-row">
