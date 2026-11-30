@@ -12,6 +12,8 @@ export interface Me {
   recoveryCodesLeft: number;
   /** Tema elegido en Perfil: AUTO sigue al teléfono. */
   theme: "AUTO" | "CLARO" | "OSCURO";
+  /** La guía (V31): el asistente y los globos que ya vio. */
+  hintsSeen: string[];
 }
 
 export interface Member {

@@ -17,7 +17,14 @@ import { GROUPS, type Group, type Health, type MergeRequest, type Summary, type 
 
 /** Pantalla principal: el mes como una página de libreta. */
 export function Month() {
-  const { space, spaces, month, version, places, categories } = useApp();
+  const { space, spaces, month, version, places, categories, placesReady, hintsSeen, session } = useApp();
+
+  // Primer uso: un espacio sin cuentas abre el asistente (salvo que la persona lo haya dejado para después).
+  useEffect(() => {
+    if (session.kind !== "ready" || !space || space.archived || !placesReady) return;
+    if (places.some((p) => !p.archived) || hintsSeen.includes("BIENVENIDA")) return;
+    navigate("/bienvenida", true);
+  }, [session.kind, space, placesReady, places, hintsSeen]);
   const hasHome = spaces.some((s) => s.kind === "FAMILIA" && !s.archived);
   // Si alguien te propuso unir los espacios, se ve aquí (no solo en Perfil → Espacio familiar).
   const [invite, setInvite] = useState<MergeRequest | null>(null);

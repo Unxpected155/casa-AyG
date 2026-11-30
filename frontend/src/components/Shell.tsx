@@ -3,6 +3,7 @@ import { gsap, useGSAP, whenMotionAllowed } from "../motion";
 import { monthLabel } from "../format";
 import { navigate, useRoute, type Route } from "../router";
 import { useApp } from "../state";
+import { Hint } from "./Hint";
 import { Icon, type IconName } from "./Icon";
 import { OfflineStrip } from "./Problem";
 import { useOnline } from "../online";
@@ -35,7 +36,7 @@ interface ShellProps {
 
 export function Shell({ children, withMonth = false, ownTitle = false, onAdd }: ShellProps) {
   const MonthTag = ownTitle ? "p" : "h1";
-  const { spaces, space, selectSpace, month, moveMonth } = useApp();
+  const { spaces, space, selectSpace, month, moveMonth, places } = useApp();
   const route = useRoute();
   const page = useRef<HTMLDivElement>(null);
   const lastDelta = useRef(0);
@@ -124,6 +125,11 @@ export function Shell({ children, withMonth = false, ownTitle = false, onAdd }: 
         {children}
       </main>
 
+      {onAdd && !space?.archived && (
+        <Hint id="ANOTAR" title="Anotar" className="hint-fab" when={route === "/" && places.some((p) => !p.archived)}>
+          Cuando gastes o recibas dinero, tócalo y anótalo. No hace falta todos los días.
+        </Hint>
+      )}
       {onAdd && !space?.archived && (
         <button type="button" className="fab" onClick={onAdd}>
           <Icon name="plus" />

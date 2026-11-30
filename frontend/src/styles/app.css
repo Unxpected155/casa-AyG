@@ -2720,3 +2720,292 @@ fieldset {
 .debt-forgive {
   margin-top: var(--s3);
 }
+
+/* ---------- Guía del primer uso (V31) ---------- */
+/* El asistente: una página propia (no un modal), una columna cómoda para el pulgar. */
+.wizard-page {
+  min-height: 100dvh;
+  display: grid;
+  align-items: start;
+  padding: var(--s6) max(var(--s4), env(safe-area-inset-right)) var(--s7) max(var(--s4), env(safe-area-inset-left));
+}
+
+.wizard {
+  width: min(100%, 30rem);
+  margin: 0 auto;
+  display: grid;
+  gap: var(--s4);
+}
+
+.wizard-progress {
+  display: flex;
+  gap: var(--s1);
+}
+
+.wizard-progress span {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rule);
+}
+
+.wizard-progress span.on {
+  background: var(--structure);
+}
+
+.wizard-step {
+  display: grid;
+  gap: var(--s3);
+}
+
+.wizard-count {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+
+.wizard-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: var(--t-2xl);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.wizard-text {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.wizard-text.soft {
+  color: var(--ink-soft);
+}
+
+.wizard-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: var(--s2);
+  line-height: 1.5;
+}
+
+.wizard-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.wizard-chip {
+  min-height: 44px;
+  padding: 0 var(--s4);
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.wizard-chip[aria-pressed="true"] {
+  border-color: var(--structure);
+  background: var(--structure);
+  color: var(--on-structure);
+}
+
+.wizard-item {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--paper-raised);
+  min-width: 0;
+}
+
+.wizard-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.wizard-item-kind {
+  font-weight: 600;
+}
+
+.wizard-actions {
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+
+.wizard-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+/* El momento que demuestra que la app sirve: el «Hoy tienes» real, en la superficie cacao. */
+.wizard-result {
+  padding: var(--s4);
+  border-radius: var(--radius-card);
+  background: var(--structure);
+  color: var(--on-structure);
+}
+
+.wizard-result p {
+  margin: 0;
+}
+
+.wizard-result-label,
+.wizard-result-note {
+  font-size: var(--t-sm);
+  color: var(--on-structure-soft);
+}
+
+.wizard-result-amount {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: var(--t-3xl);
+  color: var(--highlight);
+}
+
+.wizard-rhythm {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: var(--s2);
+  line-height: 1.5;
+}
+
+/* Un globo: una frase de para qué sirve, junto al botón real. Sin oscurecer la pantalla. */
+.hint-bubble {
+  display: grid;
+  gap: var(--s1);
+  margin: var(--s2) 0 var(--s3);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--radius-card);
+  background: var(--structure);
+  color: var(--on-structure);
+}
+
+.hint-bubble p {
+  margin: 0;
+}
+
+.hint-bubble-title {
+  font-weight: 600;
+}
+
+.hint-bubble-text {
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--on-structure);
+}
+
+.hint-bubble-ok {
+  justify-self: end;
+  min-height: 44px;
+  padding: 0 var(--s3);
+  border: 0;
+  background: transparent;
+  color: var(--highlight);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* El de Anotar flota justo encima del botón, con una punta que lo señala. */
+.hint-bubble.hint-fab {
+  position: fixed;
+  right: max(var(--s4), calc((100vw - 680px) / 2 + var(--s4)));
+  bottom: calc(84px + 52px + var(--s3) + env(safe-area-inset-bottom));
+  z-index: var(--z-fab);
+  width: min(18rem, calc(100vw - 2 * var(--s4)));
+  margin: 0;
+  box-shadow: 0 6px 18px oklch(0.25 0.03 48 / 0.3);
+}
+
+.hint-bubble.hint-fab::after {
+  content: "";
+  position: absolute;
+  right: var(--s6);
+  bottom: -7px;
+  border: 7px solid transparent;
+  border-top-color: var(--structure);
+  border-bottom: 0;
+}
+
+/* Más → Guía */
+.guide-steps {
+  margin: 0 0 var(--s3);
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.guide-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.guide-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink-soft);
+}
+
+.guide-check.done {
+  border-color: var(--structure);
+  background: var(--structure);
+  color: var(--highlight);
+}
+
+.guide-step-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.guide-step-title {
+  font-weight: 600;
+}
+
+.guide-rhythm {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+}
+
+.guide-rhythm dt {
+  font-weight: 600;
+}
+
+.guide-rhythm dd {
+  margin: 2px 0 0;
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+.row-button.guide-link {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: calc(100% + 2 * var(--s3));
+  margin-inline: calc(-1 * var(--s3));
+  padding: var(--s3);
+  border-radius: var(--radius);
+  text-align: left;
+}

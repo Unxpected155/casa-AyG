@@ -14,6 +14,8 @@ import { Invoices } from "./screens/Invoices";
 import { More } from "./screens/More";
 import { Debts } from "./screens/Debts";
 import { Privacy } from "./screens/Privacy";
+import { Welcome } from "./screens/Welcome";
+import { Guide } from "./screens/Guide";
 import { useApp } from "./state";
 import { Unreachable } from "./components/Problem";
 import { Mark } from "./components/Mark";
@@ -51,6 +53,8 @@ export function App() {
     case "/facturas": return <Invoices />;
     case "/mas": return <More />;
     case "/deudas": return <Debts />;
+    case "/bienvenida": return <Welcome />;
+    case "/guia": return <Guide />;
     default: return <Month />;
   }
 }

@@ -4,6 +4,9 @@ import { currentMonth, shiftMonth, type YearMonth } from "./format";
 import { applyTheme } from "./theme";
 import type { Category, Me, Place, Space } from "./types";
 
+/** Lo que enseña la guía del primer uso (V31). */
+export type HintId = "BIENVENIDA" | "ANOTAR" | "VOY_BIEN" | "CERRAR_MES";
+
 export type Session =
   | { kind: "loading" }
   | { kind: "anonymous" }
@@ -22,6 +25,12 @@ interface AppState {
   categories: Category[];
   /** Lugares del espacio (incluye archivados), con su saldo a hoy. */
   places: Place[];
+  /** Ya llegaron los lugares del espacio actual (para no confundir «cargando» con «sin cuentas»). */
+  placesReady: boolean;
+  /** La guía: lo que esta persona ya vio, y marcar o volver a ver. */
+  hintsSeen: HintId[];
+  seeHint: (id: HintId) => void;
+  resetHints: () => Promise<void>;
   month: YearMonth;
   moveMonth: (delta: number) => void;
   /** Sube cada vez que cambian los datos, para que las pantallas recarguen. */
@@ -46,6 +55,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [places, setPlaces] = useState<Place[]>([]);
   const [month, setMonth] = useState<YearMonth>(currentMonth);
   const [version, setVersion] = useState(0);
+  const [placesFor, setPlacesFor] = useState<string | null>(null);
+  // Lo marcado en esta sesión, antes de que vuelva a llegar /api/me.
+  const [justSeen, setJustSeen] = useState<HintId[]>([]);
 
   const reloadSession = useCallback(async () => {
     try {
@@ -85,7 +97,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .then((list) => !cancelled && setCategories(list))
       .catch(() => !cancelled && setCategories([]));
     api.get<Place[]>(`/api/spaces/${space.id}/places`)
-      .then((list) => !cancelled && setPlaces(list))
+      .then((list) => { if (!cancelled) { setPlaces(list); setPlacesFor(space.id); } })
       .catch(() => !cancelled && setPlaces([]));
     return () => {
       cancelled = true;
@@ -146,6 +158,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [sessionReady, liveSpaceId]);
 
+  const seenFromServer = session.kind === "ready" ? (session.me.hintsSeen ?? []) as HintId[] : [];
+  const hintsSeen = useMemo(() => [...new Set([...seenFromServer, ...justSeen])],
+    [seenFromServer.join(","), justSeen]);
+
   const value = useMemo<AppState>(() => {
     const names = new Map<string, string>();
     for (const s of spaces) for (const m of s.members) names.set(m.id, m.displayName);
@@ -157,13 +173,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       selectSpace: setSpaceId,
       categories,
       places,
+      placesReady: space !== null && placesFor === space.id,
+      hintsSeen,
+      seeHint: (id) => {
+        setJustSeen((s) => (s.includes(id) ? s : [...s, id]));
+        void api.post(`/api/me/hints/${id}`).catch(() => {});
+      },
+      resetHints: async () => {
+        await api.del("/api/me/hints");
+        setJustSeen([]);
+        await reloadSession();
+      },
       month,
       moveMonth: (delta) => setMonth((m) => shiftMonth(m, delta)),
       version,
       touch: () => setVersion((v) => v + 1),
       memberName: (id) => names.get(id) ?? "Alguien",
     };
-  }, [session, reloadSession, spaces, space, categories, places, month, version]);
+  }, [session, reloadSession, spaces, space, categories, places, placesFor, hintsSeen, month, version]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
