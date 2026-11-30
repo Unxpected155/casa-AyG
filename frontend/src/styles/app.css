@@ -966,7 +966,7 @@ details.more summary {
 .mark {
   width: 96px;
   height: auto;
-  aspect-ratio: 268 / 248;
+  aspect-ratio: 268 / 258;
 }
 
 .mark.small {
@@ -982,6 +982,9 @@ details.more summary {
   stroke: var(--ink);
   stroke-width: 18;
   stroke-linejoin: round;
+  /* Puntas redondas: donde el trazo animado empieza y termina (la esquina inferior izquierda)
+     no hay unión, y sin esto queda una muesca en la esquina. */
+  stroke-linecap: round;
   stroke-dasharray: 1;
   stroke-dashoffset: 0;
 }
