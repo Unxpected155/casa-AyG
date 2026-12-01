@@ -331,7 +331,7 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
       if (!categoryId) return fail("category", "Elige una categoría.");
       if (kind === "ingreso" && gross.trim() && !parsedGross) return fail("gross", "Revisa el monto bruto: escríbelo así, 12.500 o 12,50.");
       if (preset?.max != null && Number(parsed) > preset.max) {
-        return fail("amount", `Solo faltan ${money(preset.max, currency, true)}. Escribe ese monto o uno menor.`);
+        return fail("amount", `Solo faltan ${money(preset.max, currency)}. Escribe ese monto o uno menor.`);
       }
       if (preset?.debtId && Number(parsed) === 0) return fail("amount", "El abono tiene que ser mayor que cero.");
       if (askDebt && debts && debts.length > 0 && !debtId) return fail("debt", "Elige a cuál deuda va este abono.");
@@ -339,7 +339,7 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
         return fail("debt", "Primero anota la deuda en Deudas; así cada abono rebaja lo que falta.");
       }
       if (kind === "gasto" && debtRoom != null && Number(parsed) > debtRoom) {
-        return fail("amount", `A esa deuda solo le faltan ${money(debtRoom, currency, true)}. Escribe ese monto o uno menor.`);
+        return fail("amount", `A esa deuda solo le faltan ${money(debtRoom, currency)}. Escribe ese monto o uno menor.`);
       }
     }
     setBusy(true);
@@ -396,10 +396,10 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
   const savedMessage = (parsed: string): string => {
     if (editing) return "Guardaste los cambios.";
     if (kind === "mover") {
-      return `Moviste ${money(Number(parsed), fromPlace?.currency ?? "CRC", true)} a ${placeName(to)}.`;
+      return `Moviste ${money(Number(parsed), fromPlace?.currency ?? "CRC")} a ${placeName(to)}.`;
     }
     const category = categories.find((c) => c.id === categoryId)?.name;
-    return `Anotado: ${money(Number(parsed), currency, true)}${category ? ` en ${category}` : ""}.`;
+    return `Anotado: ${money(Number(parsed), currency)}${category ? ` en ${category}` : ""}.`;
   };
 
   /** El mismo día, monto, moneda y descripción (sin importar mayúsculas ni tildes). */
@@ -461,7 +461,7 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
         {editing?.fromClose ? (
           <div className="transfer-view">
             <p className="overview-line">
-              <strong className="figure">{money(editing.amount, editing.currency, true)}</strong> · {editing.description}
+              <strong className="figure">{money(editing.amount, editing.currency)}</strong> · {editing.description}
             </p>
             <p className="hint">
               Esto lo anotó el cierre del mes, así que no se cambia a mano. Si hubo un error, reabran el mes en «La casa»
@@ -476,7 +476,7 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
         ) : editingTransfer ? (
           <div className="transfer-view">
             <p className="overview-line">
-              <strong className="figure">{money(editingTransfer.amount, editingTransfer.currency, true)}</strong>{" "}
+              <strong className="figure">{money(editingTransfer.amount, editingTransfer.currency)}</strong>{" "}
               de {placeName(editingTransfer.fromPlace)} a {placeName(editingTransfer.toPlace)}.
             </p>
             {editingTransfer.description && <p className="muted">{editingTransfer.description}</p>}
@@ -607,7 +607,7 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
                       <input type="checkbox" checked={tithe} onChange={(e) => setTithe(e.target.checked)} />
                       <span>
                         Dar diezmo
-                        {titheAmount > 0 && <> · <strong className="figure">{money(titheAmount, currency, true)}</strong></>}
+                        {titheAmount > 0 && <> · <strong className="figure">{money(titheAmount, currency)}</strong></>}
                       </span>
                     </label>
                     {tithe && (
@@ -644,8 +644,8 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
                         {(() => {
                           const left = debtRoom - Number(parseAmount(amount) ?? 0);
                           return left >= 0
-                            ? `Le quedarán ${money(left, currency, true)} de ${money(chosenDebt!.amount, currency, true)}.`
-                            : `A esa deuda solo le faltan ${money(debtRoom, currency, true)}.`;
+                            ? `Le quedarán ${money(left, currency)} de ${money(chosenDebt!.amount, currency)}.`
+                            : `A esa deuda solo le faltan ${money(debtRoom, currency)}.`;
                         })()}
                       </span>
                     )}
@@ -692,7 +692,7 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
                       ))}
                     </select>
                     {debtRoom != null && (
-                      <span className="hint" id="debt-room">Le faltan {money(debtRoom, currency, true)}, contando este gasto.</span>
+                      <span className="hint" id="debt-room">Le faltan {money(debtRoom, currency)}, contando este gasto.</span>
                     )}
                   </label>
                 )}
@@ -733,7 +733,7 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
               <div className="duplicate" role="alert" ref={duplicateBox}>
                 <p>
                   ¿Ya lo anotaste? Hay <strong>{duplicate.description}</strong> por{" "}
-                  <strong className="figure">{money(duplicate.amount, duplicate.currency, true)}</strong> el mismo día
+                  <strong className="figure">{money(duplicate.amount, duplicate.currency)}</strong> el mismo día
                   {(space.members.length > 1) && <>, anotado por {memberName(duplicate.createdBy)}</>}.
                 </p>
                 <div className="actions start">

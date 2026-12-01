@@ -56,7 +56,7 @@ export function installmentLeft(d: Debt): number {
 /** Lo que falta, sumado por moneda: «₡85.000» o «₡85.000 y $40,00». */
 export function pendingText(debts: Debt[]): string {
   const sum = (c: Currency) => debts.filter((d) => d.currency === c).reduce((s, d) => s + d.remaining, 0);
-  return (["CRC", "USD"] as const).filter((c) => sum(c) > 0).map((c) => money(sum(c), c, true)).join(" y ");
+  return (["CRC", "USD"] as const).filter((c) => sum(c) > 0).map((c) => money(sum(c), c)).join(" y ");
 }
 
 /** «Mamá», «Mamá y Juan», «Mamá, Juan y Ana». */

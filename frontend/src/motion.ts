@@ -38,8 +38,9 @@ export function countUp(el: HTMLElement, to: number, format: (n: number) => stri
     value: to,
     duration: 0.6,
     ease: "expo.out",
+    // Mientras sube, en enteros (los céntimos bailando distraen); al final, el monto exacto.
     onUpdate: () => {
-      el.textContent = format(state.value);
+      el.textContent = format(Math.round(state.value));
     },
     onComplete: () => {
       el.textContent = format(to);

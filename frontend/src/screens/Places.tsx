@@ -74,7 +74,7 @@ export function Places() {
                 {cdpDue(place) && <span className="tag due">toca renovar</span>}
               </span>
               <span className={`figure${place.balance < 0 ? " negative" : ""}`}>
-                {money(place.balance, place.currency, true)}
+                {money(place.balance, place.currency)}
               </span>
             </button>
             {editingId === place.id && (
@@ -116,7 +116,7 @@ export function Places() {
               <li key={p.id} className="row">
                 <button type="button" className="row-main row-button" onClick={() => setEditingId(p.id)} disabled={readOnly}>
                   <span className="row-name">{p.name}</span>
-                  <span className="figure">{money(p.balance, p.currency, true)}</span>
+                  <span className="figure">{money(p.balance, p.currency)}</span>
                 </button>
                 {editingId === p.id && (
                   <PlaceEditor place={p} places={places} onDone={() => { setEditingId(null); touch(); }} />
@@ -376,8 +376,8 @@ function Distribute({ from, places, onDone }: { from: Place; places: Place[]; on
         ))}
       </ul>
       <p className="distribute-total">
-        Total: <strong className="figure">{money(total, from.currency, true)}</strong>
-        {" · "}en {from.name} quedarían <span className="figure">{money(from.balance - total, from.currency, true)}</span>
+        Total: <strong className="figure">{money(total, from.currency)}</strong>
+        {" · "}en {from.name} quedarían <span className="figure">{money(from.balance - total, from.currency)}</span>
       </p>
       <div className="field-row">
         <label className="field grow">

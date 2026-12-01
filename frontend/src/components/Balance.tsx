@@ -98,7 +98,7 @@ export function Balance({ health }: { health: Health | null }) {
                       : place.savings && <span className="tag">Ahorro</span>}
                   </span>
                   <span className={`figure${place.balance < 0 ? " negative" : ""}`}>
-                    {money(place.balance, place.currency, true)}
+                    {money(place.balance, place.currency)}
                   </span>
                 </div>
               </li>

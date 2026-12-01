@@ -31,7 +31,7 @@ function differences(before: Snapshot, after: Snapshot): string[] {
   const out: string[] = [];
   const cur = after.moneda ?? before.moneda ?? "CRC";
   if (before.monto !== after.monto) {
-    out.push(`${money(before.monto ?? 0, before.moneda ?? cur, true)} → ${money(after.monto ?? 0, cur, true)}`);
+    out.push(`${money(before.monto ?? 0, before.moneda ?? cur)} → ${money(after.monto ?? 0, cur)}`);
   }
   if (before.descripcion !== after.descripcion) out.push(`ahora se llama «${after.descripcion ?? ""}»`);
   if (before.fecha !== after.fecha && after.fecha) out.push(`fecha ${dayMonthLabel(after.fecha)}`);
@@ -73,7 +73,7 @@ export function Changes({ spaceId }: { spaceId: string }) {
               : `«${c.before.descripcion ?? "un movimiento"}»`;
             const verb = c.action === "BORRO" ? (c.actor === me ? "borraste" : "borró") : (c.actor === me ? "editaste" : "editó");
             const detail = c.action === "BORRO"
-              ? [money(c.before.monto ?? 0, c.before.moneda ?? "CRC", true), c.before.categoria].filter(Boolean).join(" · ")
+              ? [money(c.before.monto ?? 0, c.before.moneda ?? "CRC"), c.before.categoria].filter(Boolean).join(" · ")
               : differences(c.before, c.after ?? {}).join(" · ");
             const someoneElses = c.owner !== null && c.owner !== c.actor && c.owner === me;
             return (

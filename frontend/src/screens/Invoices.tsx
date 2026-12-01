@@ -169,7 +169,7 @@ function InvoiceCard({ invoice, spaces, fallbackSpace, onDone }: {
       <p className="invoice-kind muted small">{KIND_LABEL[invoice.kind]} · {dayLabel(invoice.date)}</p>
       <div className="invoice-head">
         <span className="invoice-merchant">{invoice.merchant}</span>
-        <span className="invoice-total figure">{money(invoice.total, invoice.currency, true)}</span>
+        <span className="invoice-total figure">{money(invoice.total, invoice.currency)}</span>
       </div>
       <p className={`invoice-trust${invoice.verified && invoice.haciendaConfirmed ? " ok" : ""}`}>
         {!invoice.haciendaConfirmed

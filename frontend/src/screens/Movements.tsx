@@ -212,7 +212,7 @@ export function Movements() {
                             Movido de {placeName(x.fromPlace) ?? "una cuenta"} a {placeName(x.toPlace) ?? "otra cuenta"}
                           </span>
                         </span>
-                        <span className="entry-amount figure moved">{money(x.amount, x.currency, true)}</span>
+                        <span className="entry-amount figure moved">{money(x.amount, x.currency)}</span>
                       </button>
                     </li>
                   );
@@ -243,7 +243,7 @@ export function Movements() {
                         </span>
                       )}
                       <span className={`entry-amount figure${income ? " income" : expense ? " expense" : ""}`}>
-                        {income ? "+" : expense ? "−" : ""}{money(t.amount, t.currency, true)}
+                        {income ? "+" : expense ? "−" : ""}{money(t.amount, t.currency)}
                       </span>
                     </button>
                   </li>
