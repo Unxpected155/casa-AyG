@@ -116,7 +116,7 @@ export function Month() {
         {error && <p className="form-error" role="alert">{error}</p>}
         {summary === null && !error && <LedgerSkeleton />}
 
-        {/* Lo esencial arriba: cuánto tienes y cuánto te sobra. */}
+        {/* Lo esencial arriba: cuánto tienes; después, cómo va el presupuesto del mes. */}
         {summary && isCurrentMonth && <Balance health={health} />}
 
         {invite && (
@@ -148,20 +148,6 @@ export function Month() {
             <button type="button" className="button secondary small" onClick={() => navigate("/lugares")}>Renovar</button>
           </p>
         ))}
-
-        {summary && isCurrentMonth && health && <VoyBien health={health} />}
-
-        {summary && space?.kind === "FAMILIA" && (
-          <button type="button" className="button ghost small history-link" onClick={() => navigate("/casa")}>
-            <Icon name="home" size={18} /> La casa: lo personal y el cierre del mes
-          </button>
-        )}
-        {summary && space?.kind === "PERSONAL" && hasHome && (
-          <button type="button" className="button ghost small history-link"
-                  onClick={() => { navigate("/casa"); window.history.replaceState({ focus: "aportar" }, ""); }}>
-            <Icon name="home" size={18} /> Aportar a la casa
-          </button>
-        )}
 
         {summary && isEmpty && (
           <section className="empty">
@@ -199,9 +185,6 @@ export function Month() {
               </p>
             </section>
 
-            {isCurrentMonth && <DueList />}
-            {isCurrentMonth && <DebtLine />}
-
             {GROUPS.map((group) => (
               <GroupSection
                 key={group}
@@ -216,8 +199,27 @@ export function Month() {
                 {showIdle ? "Ocultar categorías sin movimientos" : `Ver ${lines.filter(isIdle).length} categorías sin movimientos`}
               </button>
             )}
+
+            {isCurrentMonth && <DueList />}
+            {isCurrentMonth && <DebtLine />}
           </>
         )}
+
+        {/* Después de lo que hay y de cómo va el presupuesto: si vas bien. */}
+        {summary && isCurrentMonth && health && <VoyBien health={health} />}
+
+        {summary && space?.kind === "FAMILIA" && (
+          <button type="button" className="button ghost small history-link" onClick={() => navigate("/casa")}>
+            <Icon name="home" size={18} /> La casa: lo personal y el cierre del mes
+          </button>
+        )}
+        {summary && space?.kind === "PERSONAL" && hasHome && (
+          <button type="button" className="button ghost small history-link"
+                  onClick={() => { navigate("/casa"); window.history.replaceState({ focus: "aportar" }, ""); }}>
+            <Icon name="home" size={18} /> Aportar a la casa
+          </button>
+        )}
+
       </div>
 
       {adding && <EntrySheet onClose={() => setAdding(false)} />}
