@@ -21,6 +21,7 @@ import com.casaayg.domain.Money;
 import com.casaayg.domain.Text;
 import com.casaayg.goal.GoalService.Data;
 import com.casaayg.goal.GoalService.GoalView;
+import com.casaayg.goal.GoalService.Inside;
 import com.casaayg.goal.GoalService.Kind;
 import com.casaayg.goal.GoalService.Part;
 import com.casaayg.goal.GoalService.Status;
@@ -43,17 +44,22 @@ class GoalController {
 
     record PartRequest(@NotNull String name, @NotNull BigDecimal amount) {}
 
+    /** «Dentro de mi cuenta de gastos»: la cuenta y cuánto hay ya apartado ahí (solo al crear). */
+    record InsideRequest(@NotNull UUID placeId, @NotNull BigDecimal amount) {}
+
     record GoalRequest(@NotNull String name, @NotNull Kind kind, BigDecimal targetAmount, Integer emergencyMonths,
                        @NotNull Money.Currency currency, LocalDate targetDate,
                        @Size(max = 20) List<@NotNull UUID> placeIds,
-                       @Size(max = GoalService.MAX_PARTS) List<@Valid @NotNull PartRequest> parts) {
+                       @Size(max = GoalService.MAX_PARTS) List<@Valid @NotNull PartRequest> parts,
+                       @Valid InsideRequest inside) {
         Data toData() {
             if (targetDate != null && (targetDate.isBefore(LocalDate.of(2000, 1, 1)) || targetDate.isAfter(LocalDate.now().plusYears(60)))) {
                 throw new IllegalArgumentException("fecha fuera de rango");
             }
             return new Data(name(name), kind, targetAmount, emergencyMonths, currency, targetDate,
                 placeIds == null ? List.of() : placeIds,
-                parts == null ? List.of() : parts.stream().map(p -> new Part(name(p.name()), p.amount())).toList());
+                parts == null ? List.of() : parts.stream().map(p -> new Part(name(p.name()), p.amount())).toList(),
+                inside == null ? null : new Inside(inside.placeId(), inside.amount()));
         }
 
         private static String name(String raw) {

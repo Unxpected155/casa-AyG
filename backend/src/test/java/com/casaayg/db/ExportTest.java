@@ -50,8 +50,10 @@ class ExportTest extends WebTestSupport {
         as(a, post(base + "/debts").content(toJson(Map.of("creditor", "Mamá", "concept", "Citas médicas",
             "amount", "60000", "currency", "CRC", "borrowedOn", LocalDate.now().toString())))).andExpect(status().isCreated());
         // Algo de B que NO debe salir en la exportación de A.
+        UUID cdpB = place(b, "CDP de B", "CDP");
         as(b, post("/api/spaces/" + b.personalSpace() + "/goals").content(toJson(Map.of("name", "Secreto de B",
-            "kind", "NORMAL", "targetAmount", "1", "currency", "CRC")))).andExpect(status().isCreated());
+            "kind", "NORMAL", "targetAmount", "1", "currency", "CRC", "placeIds", List.of(cdpB.toString())))))
+            .andExpect(status().isCreated());
 
         Map<String, Object> export = json(as(a, get(base + "/export")).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString());

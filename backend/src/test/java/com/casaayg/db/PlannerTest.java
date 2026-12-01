@@ -126,7 +126,8 @@ class PlannerTest extends WebTestSupport {
 
     private UUID place(String name, String kind, String opening) throws Exception {
         String body = as(a, post(base() + "/places").content(toJson(Map.of("name", name, "kind", kind,
-                "currency", "CRC", "openingBalance", opening, "openingDate", TODAY.minusMonths(1).toString()))))
+                "currency", "CRC", "openingBalance", opening, "openingDate", TODAY.minusMonths(1).toString(),
+                "savings", kind.equals("SOBRE")))))
             .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return uuid(json(body).get("id"));
     }

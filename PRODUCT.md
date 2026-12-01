@@ -50,6 +50,14 @@ y con calma en la noche (revisar cómo va el mes).
   (b) **Tasa de ahorro del mes en curso:** lo que entró neto a lugares de ahorro este mes,
       dividido entre los ingresos del mes, comparada con el promedio de los meses cerrados.
 - Un depósito a mitad de mes cuenta de inmediato en ambas. Sacar dinero de un ahorro la baja.
+- **Toda meta (también el fondo de emergencia) tiene al menos una cuenta, y solo de ahorro.**
+  Ligar una cuenta de gastos haría que todo su saldo, y cada ingreso y gasto, contara como avance.
+  Al crear la meta se elige «¿Dónde está el dinero?»:
+  - **En una cuenta aparte:** un CDP, o una cuenta o sobre marcado «Es de ahorro».
+  - **Dentro de mi cuenta de gastos:** la app crea dentro de esa cuenta un sobre de ahorro con el
+    nombre de la meta y le mueve lo que ya está apartado. Los gastos siguen saliendo de la cuenta;
+    el sobre no se toca. En Cuentas, debajo de los sobres de un banco, sale el total del banco
+    (lo que dice el estado de cuenta).
 
 ### Fondo de emergencia
 - Meta por defecto: 3 meses de gastos, configurable por la persona.
@@ -219,6 +227,9 @@ y el dinero personal, facturas y tiquetes, historia, «¿Voy bien?», notificaci
 | 2026-12-01 | Los montos se muestran exactos en toda la app: con céntimos solo si los hay (₡1.234,50), y sin «,00» si no (₡1.234); los dólares siempre con dos decimales | El saldo debe cuadrar al céntimo con el banco; antes la pantalla redondeaba los colones | No |
 | 2026-12-01 | Inicio: primero «Hoy tienes», luego el resumen del mes y las categorías (gastado contra presupuesto), luego «Por pagar» y deudas; «¿Voy bien?» al final | Lo que más se consulta a diario es cuánto se ha gastado del presupuesto | No |
 | 2026-12-01 | Los pagos fijos son el piso del presupuesto de su categoría: cuenta lo escrito o lo que suman los pagos fijos activos, lo que sea mayor (no se duplican); Plan lo avisa en cada categoría y las alertas del 80/100 % lo usan | Los pagos fijos son gastos que se hacen siempre y ya son parte del presupuesto | No |
+| 2026-12-01 | Toda meta tiene al menos una cuenta, y solo cuentas de ahorro | «Cada dinero tiene que estar relacionado con una cuenta»; una cuenta de gastos ligada contaba cada gasto como avance y todo su saldo como ahorrado | No |
+| 2026-12-01 | Fondo (o meta) dentro de la cuenta de gastos: un sobre de ahorro dentro de esa cuenta, creado al crear la meta con lo ya apartado (opción A, elegida entre sobre y monto fijo a mano) | Los gastos no tocan el fondo y el total del banco sigue cuadrando; usa los sobres que ya existían | No |
+| 2026-12-01 | El nombre de la meta es una sugerencia en gris («Mi meta», «Fondo de emergencia») que cambia con la pestaña; si el fondo queda sin nombre, se llama «Fondo de emergencia» | Cambiar de pestaña dejaba escrito el nombre del otro tipo | No |
 | 2026-12-01 | El código de inscripción o de recuperación se formatea solo al escribirlo: mayúsculas y un guion cada 4 caracteres; lo que no puede ir en un código se ignora | La persona no tiene que preocuparse por mayúsculas ni guiones | No |
 | 2026-12-01 | Prueba con la mamá de Gabito, Jhoel y Sebas: cada casa con su propia app, base de datos y dirección (`casa-<nombre>`), todas en el servidor de Gabito y compartidas por Tailscale; Gabito actualiza todas a la vez, primero la suya | Instalar en ~20 min en vez de ~3 h por casa, sin que creen cuentas de Oracle ni Google; los datos de cada casa no se tocan entre sí. Reemplaza, para la prueba, «cada uno en su servidor» | Sí |
 | 2026-12-01 | Los respaldos de esas casas se cifran con la llave de Gabito (y con la de la casa si la quiere) y van a su Drive | Una persona poco técnica puede perder su llave; Gabito ya administra el servidor | Sí |
