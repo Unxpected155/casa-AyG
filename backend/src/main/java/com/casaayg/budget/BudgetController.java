@@ -40,6 +40,12 @@ class BudgetController {
         return budgets.get(spaceId, year, month);
     }
 
+    @GetMapping("/fixed")
+    List<BudgetService.Fixed> fixed(@PathVariable UUID spaceId, @PathVariable @Min(2000) @Max(2100) int year,
+                                    @PathVariable @Min(1) @Max(12) int month) {
+        return budgets.fixedFloor(spaceId, year, month);
+    }
+
     @PutMapping
     List<Line> replace(@PathVariable UUID spaceId, @PathVariable @Min(2000) @Max(2100) int year,
                        @PathVariable @Min(1) @Max(12) int month, @Valid @RequestBody BudgetRequest body) {

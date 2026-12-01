@@ -76,7 +76,8 @@ public class SummaryService {
                      WHERE space_id = ? AND budget_month >= ? AND budget_month < ?
                 )
                 SELECT c.id, c.name, c.category_group,
-                       coalesce(bl.planned_amount, 0) AS planned_crc,
+                       -- Los pagos fijos son el piso del presupuesto de su categoría (V34).
+                       greatest(coalesce(bl.planned_amount, 0), coalesce(f.amount_crc, 0)) AS planned_crc,
                        coalesce(sum(tx.amount) FILTER (WHERE tx.currency = 'CRC'), 0) AS spent_crc,
                        coalesce(sum(tx.amount) FILTER (WHERE tx.currency = 'USD'), 0) AS spent_usd,
                        coalesce(sum(tx.amount_usd), 0) AS spent_total_usd,
@@ -84,11 +85,13 @@ public class SummaryService {
                   FROM category c
                   LEFT JOIN budget b ON b.space_id = c.space_id AND b.year = ? AND b.month = ?
                   LEFT JOIN budget_line bl ON bl.budget_id = b.id AND bl.category_id = c.id
+                  LEFT JOIN fixed_budget_floor(?, ?) f ON f.category_id = c.id
                   LEFT JOIN tx ON tx.category_id = c.id
                  WHERE c.space_id = ?
-                 GROUP BY c.id, c.name, c.category_group, bl.planned_amount
+                 GROUP BY c.id, c.name, c.category_group, bl.planned_amount, f.amount_crc
                  ORDER BY c.category_group, lower(c.name)""")
-            .params(spaceId, month.atDay(1), month.plusMonths(1).atDay(1), month.getYear(), month.getMonthValue(), spaceId)
+            .params(spaceId, month.atDay(1), month.plusMonths(1).atDay(1), month.getYear(), month.getMonthValue(),
+                spaceId, month.atDay(1), spaceId)
             .query(rs -> {
                 BigDecimal planned = rs.getBigDecimal("planned_crc");
                 BigDecimal plannedUsd = rate == null ? null : planned.divide(rate, 2, RoundingMode.HALF_UP);

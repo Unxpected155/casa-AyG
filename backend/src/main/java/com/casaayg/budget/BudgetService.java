@@ -42,6 +42,18 @@ public class BudgetService {
             .list();
     }
 
+    /** Lo que suman los pagos fijos de cada categoría ese mes: el piso de su presupuesto. */
+    public record Fixed(UUID categoryId, BigDecimal amountCrc) {}
+
+    @Transactional(readOnly = true)
+    public List<Fixed> fixedFloor(UUID spaceId, int year, int month) {
+        spaces.requireMember(spaceId);
+        return jdbc.sql("SELECT category_id, amount_crc FROM fixed_budget_floor(?, ?)")
+            .params(spaceId, java.time.LocalDate.of(year, month, 1))
+            .query((rs, n) -> new Fixed(rs.getObject(1, UUID.class), rs.getBigDecimal(2)))
+            .list();
+    }
+
     /** Reemplaza las líneas del mes por las recibidas. */
     @Transactional
     public List<Line> replace(UUID spaceId, int year, int month, List<Line> lines) {
