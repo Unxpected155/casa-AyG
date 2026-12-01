@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { messageOf } from "../api";
 import { Mark } from "../components/Mark";
+import { codeChange } from "../format";
 import { gsap, useGSAP, whenMotionAllowed } from "../motion";
 import { navigate } from "../router";
 import { useApp } from "../state";
@@ -78,7 +79,7 @@ export function Login() {
               <span>Código</span>
               <input value={code} maxLength={40} autoComplete="one-time-code" autoCapitalize="characters"
                      spellCheck={false} className="mono" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
-                     onChange={(e) => setCode(e.target.value)} required />
+                     onChange={(e) => setCode(codeChange(e, code))} required />
             </label>
             <button type="submit" className="button secondary" disabled={busy}>Continuar</button>
           </form>

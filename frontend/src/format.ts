@@ -169,3 +169,43 @@ export function amountChange(event: ChangeEvent<HTMLInputElement>): string {
   });
   return next;
 }
+
+/**
+ * Código de inscripción o de recuperación mientras se escribe: "7e2e 798d-a6" → "7E2E-798D-A6".
+ * Solo 0-9 y A-F (el código es hexadecimal), en mayúsculas, en grupos de 4 y hasta 24.
+ */
+export function formatCodeInput(text: string): string {
+  const hex = text.toUpperCase().replace(/[^0-9A-F]/g, "").slice(0, 24);
+  return hex.replace(/(.{4})(?=.)/g, "$1-");
+}
+
+/**
+ * Para el onChange del campo del código: devuelve el texto con formato y deja el cursor donde
+ * estaba (contando solo los caracteres del código). Borrar un guion borra también el carácter
+ * de al lado; si no, el guion volvería a aparecer y la tecla de borrar no avanzaría.
+ */
+export function codeChange(event: ChangeEvent<HTMLInputElement>, previous: string): string {
+  const el = event.target;
+  let value = el.value;
+  let caret = el.selectionStart ?? value.length;
+  const inputType = (event.nativeEvent as InputEvent).inputType;
+  if (value.length === previous.length - 1 && previous[caret] === "-") {
+    if (inputType === "deleteContentBackward" && caret > 0) {
+      value = value.slice(0, caret - 1) + value.slice(caret);
+      caret -= 1;
+    } else if (inputType === "deleteContentForward") {
+      value = value.slice(0, caret) + value.slice(caret + 1);
+    }
+  }
+  const before = value.slice(0, caret).toUpperCase().replace(/[^0-9A-F]/g, "").length;
+  const next = formatCodeInput(value);
+  requestAnimationFrame(() => {
+    if (document.activeElement !== el) return;
+    let pos = 0;
+    for (let seen = 0; pos < next.length && seen < before; pos++) {
+      if (next[pos] !== "-") seen++;
+    }
+    el.setSelectionRange(pos, pos);
+  });
+  return next;
+}
