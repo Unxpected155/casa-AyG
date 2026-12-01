@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api, isNetworkError, messageOf } from "../api";
-import { amountChange, amountToInput, followingMonthName, GROUP_LABEL, inLastWeekOfMonth, money, parseAmount, todayIso } from "../format";
+import { amountChange, amountToInput, followingMonthName, GROUP_LABEL, inLastWeekOfMonth, money, monthNameOf, parseAmount, todayIso } from "../format";
 import { gsap, useGSAP, whenMotionAllowed } from "../motion";
 import { navigate } from "../router";
 import { useApp } from "../state";
-import type { Currency, Group, Place, Suggestion, Transaction, TransactionPage, Transfer } from "../types";
+import type { Currency, Group, Place, Recurring, Suggestion, Transaction, TransactionPage, Transfer } from "../types";
 import { orderedPlaces } from "./Balance";
 import { Icon } from "./Icon";
 import { useUndo } from "./Undo";
@@ -101,6 +101,44 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
   // viene. Se ofrece en los ingresos y, en los últimos 7 días del mes, también en los gastos (el
   // diezmo o el alquiler que se pagan con ese salario).
   const [nextMonth, setNextMonth] = useState(editing?.nextMonth ?? false);
+  const showNextMonth = kind !== "mover" && !preset?.debtId
+    && (kind === "ingreso" || inLastWeekOfMonth(date) || Boolean(editing?.nextMonth));
+  // El mes de presupuesto donde cuenta: el de la fecha, o el siguiente si es «para el mes siguiente».
+  const [dateYear, dateMonth] = date.split("-").map(Number);
+  const budgetIndex = (dateYear ?? 2000) * 12 + (dateMonth ?? 1) - 1 + (showNextMonth && nextMonth ? 1 : 0);
+  const budgetYear = Math.floor(budgetIndex / 12);
+  const budgetMonth = (budgetIndex % 12) + 1;
+
+  // «¿Es tu pago fijo?» (PRODUCT.md, Decisiones 2026-12-01): un gasto en una categoría con un pago
+  // fijo pendiente ese mes se liga a él, para que salga de «Por pagar» y no se cuente dos veces.
+  // Al editar, un gasto normal se puede ligar o soltar. «Ya lo pagué» y los abonos ya lo saben.
+  const fixedLinkable = kind === "gasto" && !preset && !askDebt
+    && (!editing || (!editing.titheOf && !editing.fromClose && !editing.debtId));
+  const [fixedList, setFixedList] = useState<Recurring[] | null>(null);
+  useEffect(() => {
+    if (!space || !fixedLinkable || !categoryId) return;
+    let cancelled = false;
+    api.get<Recurring[]>(`/api/spaces/${space.id}/recurring?year=${budgetYear}&month=${budgetMonth}`)
+      .then((l) => !cancelled && setFixedList(l))
+      .catch(() => !cancelled && setFixedList(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [space, fixedLinkable, categoryId, budgetYear, budgetMonth]);
+  const fixedOptions = fixedLinkable && categoryId ? (fixedList ?? []).filter((f) => f.categoryId === categoryId
+    && f.currency === currency && (f.id === editing?.recurringId
+      || (f.active && (f.paidTransactionId === null || f.paidTransactionId === editing?.id)))) : [];
+  const [fixedId, setFixedId] = useState(editing?.recurringId ?? "");
+  const [fixedTouched, setFixedTouched] = useState(Boolean(editing));
+  // En un gasto nuevo se sugiere solo: el único pendiente de la categoría, o el que tiene ese monto.
+  const fixedKey = fixedOptions.map((f) => f.id).join();
+  useEffect(() => {
+    if (fixedTouched) return;
+    const same = fixedOptions.filter((f) => f.expectedAmount != null && Number(parseAmount(amount)) === Number(f.expectedAmount));
+    setFixedId(fixedOptions.length === 1 ? fixedOptions[0]!.id : same.length === 1 ? same[0]!.id : "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fixedKey, amount, fixedTouched]);
+  const chosenFixed = fixedOptions.find((f) => f.id === fixedId) ?? null;
   const [gross, setGross] = useState(editing?.grossAmount ? amountToInput(editing.grossAmount) : "");
   const [grossTouched, setGrossTouched] = useState(Boolean(editing));
   // El diezmo se calcula mientras escribes, sobre el bruto si lo hay.
@@ -323,15 +361,19 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
         const body = { categoryId, date, description: description.trim(), amount: parsed, currency,
                        paymentMethod: editing?.paymentMethod ?? null, placeId,
                        grossAmount: income ? parsedGross : null, tithe: income && tithe,
-                       recurringId: editing ? undefined : preset?.recurringId ?? null,
+                       recurringId: editing ? undefined : preset?.recurringId ?? (chosenFixed ? chosenFixed.id : null),
                        debtId: editing ? undefined : preset?.debtId ?? (askDebt && debtId ? debtId : null),
                        nextMonth: showNextMonth && nextMonth };
         if (editing) {
           const before = editing.debtId ?? null;
-          const after = kind === "gasto" && debtId ? debtId : null;
+          const after = kind === "gasto" && debtId && !chosenFixed ? debtId : null;
           // Soltar primero (para poder cambiarlo a ingreso o subirle el monto); ligar después.
           if (before && before !== after) await api.put(`${base}/transactions/${editing.id}/debt`, { debtId: null });
           await api.put(`${base}/transactions/${editing.id}`, body);
+          const fixedAfter = fixedLinkable && chosenFixed ? chosenFixed.id : null;
+          if (fixedLinkable && fixedAfter !== (editing.recurringId ?? null)) {
+            await api.put(`${base}/transactions/${editing.id}/recurring`, { recurringId: fixedAfter });
+          }
           if (after && after !== before) await api.put(`${base}/transactions/${editing.id}/debt`, { debtId: after });
         } else {
           await api.post(`${base}/transactions`, body);
@@ -389,8 +431,6 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
   const placeName = (id: string) => places.find((p) => p.id === id)?.name ?? "una cuenta";
   const title = editingTransfer ? "Dinero movido" : editing ? "Editar movimiento" : preset ? preset.title ?? `Pagar ${preset.description}` : "Anotar";
   const destinations = activePlaces.filter((p) => p.id !== from && (!fromPlace || p.currency === fromPlace.currency));
-  const showNextMonth = kind !== "mover" && !preset?.debtId
-    && (kind === "ingreso" || inLastWeekOfMonth(date) || Boolean(editing?.nextMonth));
 
   // Portal a <body> para que la hoja no dependa de la página que la abre (el top layer de
   // <dialog> ya la saca de cualquier ancestro con transform).
@@ -620,7 +660,29 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
                     {fieldError("debt")}
                   </div>
                 ))}
-                {kind === "gasto" && linkable && debtOptions.length > 0 && (
+                {fixedOptions.length === 1 ? (
+                  <label className="check next-month">
+                    <input type="checkbox" checked={fixedId === fixedOptions[0]!.id} aria-describedby="fixed-help"
+                           onChange={(e) => { setFixedId(e.target.checked ? fixedOptions[0]!.id : ""); setFixedTouched(true); }} />
+                    <span>
+                      Es tu pago fijo «{fixedOptions[0]!.name}»
+                      <span className="muted small" id="fixed-help">
+                        {fixedId ? `Así sale de «Por pagar» de ${monthNameOf(`${budgetYear}-${String(budgetMonth).padStart(2, "0")}-01`)} y no se cuenta dos veces.`
+                          : "Déjalo sin marcar si es otro gasto de esta categoría."}
+                      </span>
+                    </span>
+                  </label>
+                ) : fixedOptions.length > 1 && (
+                  <label className="field">
+                    <span>¿Es un pago fijo?</span>
+                    <select value={fixedId} onChange={(e) => { setFixedId(e.target.value); setFixedTouched(true); }}>
+                      <option value="">No es un pago fijo</option>
+                      {fixedOptions.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                    </select>
+                    {chosenFixed && <span className="hint">Así sale de «Por pagar» y no se cuenta dos veces.</span>}
+                  </label>
+                )}
+                {kind === "gasto" && linkable && !chosenFixed && debtOptions.length > 0 && (
                   <label className="field">
                     <span>Es un abono a</span>
                     <select value={debtId} onChange={(e) => setDebtId(e.target.value)} aria-describedby="debt-room">

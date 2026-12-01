@@ -322,6 +322,29 @@ public class TransactionService {
         return find(spaceId, id);
     }
 
+    /**
+     * Liga un gasto ya anotado a un pago fijo (o lo suelta, con {@code recurringId} null): «lo
+     * anoté desde Anotar y no con Ya lo pagué». Solo un gasto normal: ni ingreso, ni abono, ni
+     * diezmo ligado, ni lo que anotó el cierre del mes.
+     */
+    @Transactional
+    public TransactionView linkRecurring(UUID spaceId, UUID id, UUID recurringId) {
+        spaces.requireWritable(spaceId);
+        TransactionView tx = find(spaceId, id);
+        requireNotFromClose(id);
+        if (recurringId != null) {
+            recurring.requireInSpace(spaceId, recurringId);
+            boolean income = requireCategory(spaceId, tx.categoryId());
+            if (income || tx.debtId() != null || tx.titheOf() != null) {
+                throw new ConflictException("Solo un gasto normal puede ser un pago fijo.");
+            }
+        }
+        jdbc.sql("UPDATE transaction SET recurring_id = ?, updated_at = now() WHERE id = ? AND space_id = ?")
+            .params(recurringId, id, spaceId).update();
+        changes.tellOwners(spaceId);
+        return find(spaceId, id);
+    }
+
     /** Un abono: es un gasto, sin diezmo ni pago fijo, y cabe en lo que falta de la deuda. */
     private void requireDebtPayment(UUID spaceId, TransactionData data, boolean income, UUID replacing) {
         if (income || data.recurringId() != null) {
