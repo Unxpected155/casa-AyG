@@ -461,6 +461,15 @@
   gap: var(--s3);
 }
 
+.plan-row.has-fixed {
+  flex-wrap: wrap;
+}
+
+.plan-fixed {
+  flex-basis: 100%;
+  margin: calc(-1 * var(--s2)) 0 0;
+}
+
 .money-input {
   display: inline-flex;
   align-items: baseline;
@@ -1874,6 +1883,43 @@ details.more summary {
 .due-done,
 .due-paid {
   padding-top: var(--s3);
+}
+
+/* «Ya lo pagué» con gastos ya anotados: la pregunta se abre en la misma fila. */
+.due-ask {
+  display: grid;
+  gap: var(--s3);
+  margin-top: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+}
+
+.due-ask-title {
+  margin: 0;
+  font-weight: 500;
+}
+
+.due-ask-list {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.due-ask-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.due-ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
 }
 
 .row.inactive .row-name {

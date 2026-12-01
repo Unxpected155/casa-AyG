@@ -2,9 +2,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, messageOf } from "../api";
 import { amountChange, amountToInput, dayMonthLabel, GROUP_LABEL, money, parseAmount, todayIso } from "../format";
 import { useApp } from "../state";
-import type { Currency, Debt, Recurring } from "../types";
+import type { Currency, Debt, Recurring, Transaction } from "../types";
 import { installmentLeft, payPreset, useDebts } from "../debts";
 import { EntrySheet } from "./EntrySheet";
+import { useUndo } from "./Undo";
 
 const BEFORE_LABEL: Record<number, string> = { 0: "el mismo día", 1: "1 día antes", 3: "3 días antes" };
 
@@ -40,12 +41,46 @@ function whenLabel(r: { dueDate: string | null }): string {
  * hoja de anotar llena con el pago fijo, que queda ligado y deja de recordarse ese mes.
  */
 export function DueList() {
-  const { month, categories } = useApp();
+  const { space, month, categories, touch } = useApp();
   const items = useRecurring(month.year, month.month);
   const { debts } = useDebts();
+  const undo = useUndo();
   const [paying, setPaying] = useState<Recurring | null>(null);
+  // «Ya lo pagué» con gastos ya anotados que podrían ser este pago: se pregunta antes de anotar otro.
+  const [asking, setAsking] = useState<{ r: Recurring; found: Transaction[] } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [payingDebt, setPayingDebt] = useState<Debt | null>(null);
   if (!items) return null;
+
+  const paidAlready = async (r: Recurring) => {
+    if (!space) return;
+    setBusy(r.id);
+    try {
+      const found = await alreadyNoted(space.id, r, month.year, month.month);
+      if (found.length > 0) setAsking({ r, found });
+      else setPaying(r);
+    } catch {
+      setPaying(r); // Si no se pudo revisar, se anota como siempre.
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const link = async (r: Recurring, tx: Transaction) => {
+    if (!space) return;
+    setBusy(tx.id);
+    try {
+      await api.put(`/api/spaces/${space.id}/transactions/${tx.id}/recurring`, { recurringId: r.id });
+      setAsking(null);
+      undo.notify(`Listo: «${tx.description}» quedó como el pago de «${r.name}».`);
+      touch();
+    } catch (e) {
+      undo.notify(messageOf(e, "No se pudo marcar como pagado."));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const active = items.filter((r) => r.active);
   // Las cuotas de deudas: mientras falte algo de la deuda y la de este mes no esté abonada.
   const quotas = (debts ?? []).filter((d) => d.installment != null && d.remaining > 0);
@@ -72,8 +107,38 @@ export function DueList() {
                     {r.expectedAmount != null && <> · <span className="figure">{money(r.expectedAmount, r.currency)}</span></>}
                   </span>
                 </span>
-                <button type="button" className="button secondary small" onClick={() => setPaying(r)}>Ya lo pagué</button>
+                {asking?.r.id !== r.id && (
+                  <button type="button" className="button secondary small" disabled={busy === r.id}
+                          onClick={() => void paidAlready(r)}>Ya lo pagué</button>
+                )}
               </div>
+              {asking?.r.id === r.id && (
+                <div className="due-ask" role="group" aria-labelledby={`ask-${r.id}`}>
+                  <p id={`ask-${r.id}`} className="due-ask-title">
+                    {asking.found.length === 1 ? "¿Es este gasto que ya anotaste?" : "¿Es alguno de estos gastos que ya anotaste?"}
+                  </p>
+                  <ul className="due-ask-list">
+                    {asking.found.map((tx) => (
+                      <li key={tx.id}>
+                        <span className="due-text">
+                          <span className="row-name">{tx.description}</span>
+                          <span className="due-when">
+                            {dayMonthLabel(tx.date)} · <span className="figure">{money(tx.amount, tx.currency)}</span>
+                          </span>
+                        </span>
+                        <button type="button" className="button primary small" disabled={busy !== null}
+                                onClick={() => void link(r, tx)}>Es este</button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="due-ask-actions">
+                    <button type="button" className="button ghost small" disabled={busy !== null}
+                            onClick={() => { setAsking(null); setPaying(r); }}>No, anotarlo nuevo</button>
+                    <button type="button" className="button ghost small" disabled={busy !== null}
+                            onClick={() => setAsking(null)}>Cancelar</button>
+                  </div>
+                </div>
+              )}
             </li>
           ))}
           {quotasDue.map((d) => (
@@ -109,6 +174,24 @@ export function DueList() {
       )}
     </section>
   );
+}
+
+/**
+ * Gastos ya anotados que pueden ser este pago fijo: misma categoría y moneda, del mismo mes de
+ * presupuesto y sin ligar a nada (ni pago fijo, ni deuda, ni diezmo de un ingreso, ni cierre).
+ * Se mira también el mes anterior por los gastos marcados «para el mes siguiente».
+ */
+async function alreadyNoted(spaceId: string, r: Recurring, year: number, month: number): Promise<Transaction[]> {
+  const budgetMonth = `${year}-${String(month).padStart(2, "0")}-01`;
+  const prev = month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
+  const pages = await Promise.all([{ year, month }, prev].map((m) =>
+    api.get<{ items: Transaction[] }>(
+      `/api/spaces/${spaceId}/transactions?year=${m.year}&month=${m.month}&size=100&categoryId=${r.categoryId}`)));
+  return pages.flatMap((p) => p.items)
+    .filter((t) => t.budgetMonth === budgetMonth && t.currency === r.currency && !t.recurringId
+      && !t.debtId && !t.titheOf && !t.fromClose)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 3);
 }
 
 /** Lista y edición de los pagos fijos (en Plan). */

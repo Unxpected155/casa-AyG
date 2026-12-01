@@ -12,6 +12,8 @@ import { GROUPS, type BudgetLine, type Category, type Group } from "../types";
 export function Plan() {
   const { space, spaces, month, categories, touch, version } = useApp();
   const [planned, setPlanned] = useState<Record<string, string>>({});
+  // Lo que suman los pagos fijos de cada categoría: el piso de su presupuesto.
+  const [fixed, setFixed] = useState<Record<string, number>>({});
   // Lo traído de lo personal se suma cuando el presupuesto (y las categorías nuevas) recargan.
   const imported = useRef<Record<string, number> | null>(null);
   const personal = spaces.find((s) => s.kind === "PERSONAL" && !s.archived);
@@ -35,12 +37,26 @@ export function Plan() {
     };
   }, [space, month.year, month.month, version]);
 
+  useEffect(() => {
+    if (!space) return;
+    let cancelled = false;
+    api.get<{ categoryId: string; amountCrc: number }[]>(`/api/spaces/${space.id}/budgets/${month.year}/${month.month}/fixed`)
+      .then((rows) => !cancelled && setFixed(Object.fromEntries(rows.map((r) => [r.categoryId, Number(r.amountCrc)]))))
+      .catch(() => !cancelled && setFixed({}));
+    return () => {
+      cancelled = true;
+    };
+  }, [space, month.year, month.month, version]);
+
   // El aviso se limpia al cambiar de espacio o de mes; no con la recarga que sigue a guardar.
   useEffect(() => setStatus(null), [space?.id, month.year, month.month]);
 
   if (!space) return <Shell withMonth><p>Cargando…</p></Shell>;
 
-  const total = Object.values(planned).reduce((sum, v) => sum + Number(parseAmount(v) ?? 0), 0);
+  const typed = (id: string) => Number(parseAmount(planned[id] ?? "") ?? 0);
+  // Lo que cuenta: lo escrito o lo que suman los pagos fijos, lo que sea mayor.
+  const total = [...new Set([...Object.keys(planned), ...Object.keys(fixed)])]
+    .reduce((sum, id) => sum + Math.max(typed(id), fixed[id] ?? 0), 0);
 
   const save = async () => {
     const lines: BudgetLine[] = [];
@@ -135,12 +151,15 @@ export function Plan() {
           <h2 id="plan-title" className="section-title">Presupuesto</h2>
           <span className="figure muted">{money(total, "CRC")} planeados</span>
         </div>
-        <p className="hint">Cuánto planean gastar o ahorrar este mes en cada categoría, en colones.</p>
+        <p className="hint">
+          Cuánto planean gastar o ahorrar este mes en cada categoría, en colones. Los pagos fijos ya cuentan:
+          una categoría nunca tiene menos de lo que suman sus pagos fijos.
+        </p>
 
         {/* Un <form>: «Ir/Enter» en el teclado del teléfono guarda el presupuesto. */}
         <form noValidate onSubmit={(e) => { e.preventDefault(); if (!readOnly && !saving) void save(); }}>
         {GROUPS.filter((g) => g !== "INGRESO").map((group) => {
-          const items = categories.filter((c) => c.group === group && plannable(c, planned));
+          const items = categories.filter((c) => c.group === group && (plannable(c, planned) || (fixed[c.id] ?? 0) > 0));
           if (items.length === 0) return null;
           return (
           <div key={group} className="plan-group">
@@ -150,20 +169,22 @@ export function Plan() {
             )}
             <ul className="rows">
               {items.map((c) => (
-                <li key={c.id} className="row plan-row">
+                <li key={c.id} className={`row plan-row${fixed[c.id] ? " has-fixed" : ""}`}>
                   <label htmlFor={`p-${c.id}`} className="row-name">{c.name}</label>
                   <span className="money-input">
                     <span aria-hidden="true">₡</span>
                     <input
                       id={`p-${c.id}`}
                       inputMode="decimal"
-                      placeholder="0"
+                      placeholder={fixed[c.id] ? amountToInput(fixed[c.id]) : "0"}
+                      aria-describedby={fixed[c.id] ? `pf-${c.id}` : undefined}
                       maxLength={18}
                       disabled={readOnly}
                       value={planned[c.id] ?? ""}
                       onChange={(e) => setPlanned({ ...planned, [c.id]: amountChange(e) })}
                     />
                   </span>
+                  <FixedHint id={`pf-${c.id}`} fixed={fixed[c.id] ?? 0} typed={typed(c.id)} />
                 </li>
               ))}
             </ul>
@@ -190,6 +211,18 @@ export function Plan() {
 
       <Categories categories={categories} readOnly={readOnly} spaceId={space.id} onChange={touch} />
     </Shell>
+  );
+}
+
+/** Bajo una categoría con pagos fijos: cuánto suman y si son lo que cuenta. */
+function FixedHint({ id, fixed, typed }: { id: string; fixed: number; typed: number }) {
+  if (fixed <= 0) return null;
+  return (
+    <span className="hint small plan-fixed" id={id}>
+      {typed < fixed
+        ? <>Tus pagos fijos suman <span className="figure">{money(fixed, "CRC")}</span>: se cuenta eso.</>
+        : <>Incluye <span className="figure">{money(fixed, "CRC")}</span> de pagos fijos.</>}
+    </span>
   );
 }
 
