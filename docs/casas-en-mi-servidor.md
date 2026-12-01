@@ -186,8 +186,12 @@ sudo bash /opt/casa-ayg/deploy/casa.sh mami registros       # si algo falla
 sudo bash /opt/casa-ayg/deploy/casa.sh mami respaldo        # un respaldo ahora
 ```
 
-Si alguien pierde el teléfono y sus códigos de recuperación, se le crea un código nuevo con el
-mismo `usuario` (sección 2.3).
+Si alguien pierde el teléfono y sus códigos de recuperación, o no usó su código a tiempo, se le
+da uno nuevo (el anterior deja de servir):
+
+```bash
+sudo bash /opt/casa-ayg/deploy/casa.sh mami codigo mami
+```
 
 ---
 

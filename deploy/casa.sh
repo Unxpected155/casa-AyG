@@ -5,6 +5,8 @@
 #   lista                         las casas de prueba que hay (sin <id>:  casa.sh lista)
 #   estado                        contenedores, versión y dirección
 #   usuario <usuario> "<Nombre>"  crea a una persona y muestra su código de inscripción (24 h)
+#   codigo <usuario>              código de inscripción nuevo para alguien que ya existe (perdió
+#                                 sus dispositivos y sus códigos, o no usó el primero a tiempo)
 #   registros                     las últimas 100 líneas de la app
 #   respaldo                      un respaldo cifrado ahora
 #   borrar                        (solo casas de prueba) borra la casa y TODOS sus datos del servidor;
@@ -21,7 +23,7 @@ if [[ ${1:-} == lista ]]; then
 fi
 
 ID="${1:-}"; QUE="${2:-}"
-[[ -n $ID && -n $QUE ]] || { sed -n '4,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
+[[ -n $ID && -n $QUE ]] || { sed -n '4,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
 casa_existe_o_falla "$ID"
 casa_compose "$ID" compose
 cd "$REPO_DIR"
@@ -43,6 +45,14 @@ case $QUE in
 SELECT admin_create_user(:'u', :'n');
 SQL
     ;;
+  codigo)
+    usuario="${3:-}"
+    [[ $usuario =~ ^[a-z][a-z0-9._-]{1,29}$ ]] || { echo "Falta el usuario (p. ej. lucia)." >&2; exit 1; }
+    echo "Código de inscripción nuevo de «$usuario» (vence en 24 h; el anterior deja de servir):"
+    "${compose[@]}" exec -T db psql -U casaayg_owner -d casaayg -tA       -v ON_ERROR_STOP=1 -v u="$usuario" <<'SQL'
+SELECT admin_new_enrollment_code(:'u');
+SQL
+    ;;
   registros)
     docker logs --tail 100 "$(casa_contenedor_app "$ID")"
     ;;
@@ -62,7 +72,7 @@ SQL
     echo "✓ Casa «$ID» borrada. Borra también la máquina casa-$ID en el panel de Tailscale (Machines)."
     ;;
   *)
-    echo "No conozco «$QUE». Opciones: estado, usuario, registros, respaldo, borrar." >&2
+    echo "No conozco «$QUE». Opciones: estado, usuario, codigo, registros, respaldo, borrar." >&2
     exit 1
     ;;
 esac
