@@ -201,19 +201,16 @@ class SavingsTest extends WebTestSupport {
     }
 
     @Test
-    void ligarUnaCuentaAUnaMetaLaVuelveDeAhorro() throws Exception {
+    void unaMetaSoloSeLigaAUnaCuentaDeAhorro() throws Exception {
         UUID space = ana.personalSpace();
-        Map<String, Object> sobre = newPlace(space, "Carro", "SOBRE");
+        Map<String, Object> gastos = newPlace(space, "Comida", "SOBRE");
         as(post("/api/spaces/" + space + "/goals").content(toJson(Map.of("name", "Carro", "kind", "NORMAL",
-                "targetAmount", "1000000", "currency", "CRC", "placeIds", List.of(sobre.get("id"))))))
+                "targetAmount", "1000000", "currency", "CRC", "placeIds", List.of(gastos.get("id"))))))
+            .andExpect(status().isConflict());
+        Map<String, Object> cdp = newPlace(space, "CDP carro", "CDP");
+        as(post("/api/spaces/" + space + "/goals").content(toJson(Map.of("name", "Carro", "kind", "NORMAL",
+                "targetAmount", "1000000", "currency", "CRC", "placeIds", List.of(cdp.get("id"))))))
             .andExpect(status().isCreated());
-        try (Connection su = asSuperuser(); var ps = su.prepareStatement("SELECT savings FROM place WHERE id = ?")) {
-            ps.setObject(1, UUID.fromString((String) sobre.get("id")));
-            try (var rs = ps.executeQuery()) {
-                rs.next();
-                assertThat(rs.getBoolean(1)).isTrue();
-            }
-        }
     }
 
     // --- utilidades -----------------------------------------------------------------------------

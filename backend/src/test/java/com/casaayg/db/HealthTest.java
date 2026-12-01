@@ -94,9 +94,13 @@ class HealthTest extends WebTestSupport {
         as(ana, post(base() + "/goals").content(toJson(Map.of("name", "Fondo de emergencia", "kind", "EMERGENCIA",
             "emergencyMonths", 3, "currency", "CRC", "placeIds", List.of(cdp.toString())))))
             .andExpect(status().isCreated());
+        UUID sobreViaje = UUID.fromString((String) json(as(ana, post(base() + "/places").content(toJson(Map.of(
+                "name", "Sobre viaje", "kind", "SOBRE", "currency", "CRC", "openingBalance", "0",
+                "openingDate", TODAY.toString(), "savings", true))))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id"));
         as(ana, post(base() + "/goals").content(toJson(Map.of("name", "Viaje", "kind", "NORMAL",
             "targetAmount", "1000000", "currency", "CRC", "targetDate", M0.plusMonths(6).toString(),
-            "placeIds", List.of())))).andExpect(status().isCreated());
+            "placeIds", List.of(sobreViaje.toString()))))).andExpect(status().isCreated());
 
         Map<String, Object> h = health(ana);
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api, messageOf } from "../api";
 import { orderedPlaces, showKind, totals } from "../components/Balance";
 import { CdpPanel, cdpDue } from "../components/CdpPanel";
@@ -37,6 +37,17 @@ export function Places() {
   const [entry, setEntry] = useState(false);
 
   const rows = orderedPlaces(places);
+  // Un banco con sobres adentro: al final de sus sobres, el total del banco (lo que dice el estado
+  // de cuenta), porque el saldo de la cuenta ya no incluye lo apartado en los sobres.
+  const bankTotals = new Map<string, { parent: Place; total: number }>();
+  rows.forEach(({ place, nested }, i) => {
+    if (!nested || rows[i + 1]?.nested) return;
+    const parent = places.find((p) => p.id === place.parentId);
+    if (!parent) return;
+    const total = parent.balance + places.filter((p) => !p.archived && p.parentId === parent.id)
+      .reduce((sum, p) => sum + p.balance, 0);
+    bankTotals.set(place.id, { parent, total });
+  });
   const archived = places.filter((p) => p.archived);
   const { crc, usd } = totals(places);
   const readOnly = Boolean(space?.archived);
@@ -65,7 +76,8 @@ export function Places() {
 
       <ul className="rows">
         {rows.map(({ place, nested }) => (
-          <li key={place.id} className={`row place-row${nested ? " nested" : ""}`}>
+          <Fragment key={place.id}>
+          <li className={`row place-row${nested ? " nested" : ""}`}>
             <button type="button" className="row-main row-button" aria-expanded={editingId === place.id}
                     onClick={() => setEditingId(editingId === place.id ? null : place.id)} disabled={readOnly}>
               <span className="row-name">
@@ -90,6 +102,13 @@ export function Places() {
               <Distribute from={place} places={places} onDone={(changed) => { setDistributeFrom(null); if (changed) touch(); }} />
             )}
           </li>
+          {bankTotals.has(place.id) && (
+            <li className="row bank-total">
+              <span>Total en {bankTotals.get(place.id)!.parent.name}, con sus sobres</span>
+              <span className="figure">{money(bankTotals.get(place.id)!.total, place.currency)}</span>
+            </li>
+          )}
+          </Fragment>
         ))}
       </ul>
 

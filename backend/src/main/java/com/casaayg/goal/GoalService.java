@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.casaayg.domain.Money;
+import com.casaayg.domain.Text.PlaceName;
 import com.casaayg.place.PlaceService;
 import com.casaayg.shared.security.CurrentUser;
 import com.casaayg.shared.web.ConflictException;
@@ -25,6 +26,11 @@ import com.casaayg.space.Spaces;
 /**
  * Metas de ahorro (V10). Lo ahorrado sale del saldo de los lugares ligados (goal_saved en la
  * BD); el objetivo, de goal_target (fijo, o meses de gastos reales para el fondo de emergencia).
+ *
+ * Toda meta tiene al menos una cuenta, y solo cuentas de ahorro: ligar una cuenta de gastos haría
+ * que todo su saldo, y cada gasto, contara como avance de la meta. Si el dinero de la meta vive
+ * dentro de la cuenta de gastos, al crearla se hace un sobre de ahorro dentro de esa cuenta y se
+ * le mueve lo que ya está apartado (decisión del 2026-12-01 en PRODUCT.md).
  */
 @Service
 public class GoalService {
@@ -48,8 +54,17 @@ public class GoalService {
 
     public record Part(String name, BigDecimal amount) {}
 
+    /** El dinero de la meta está dentro de {@code placeId} (una cuenta de gastos); {@code amount}: lo ya apartado. */
+    public record Inside(UUID placeId, BigDecimal amount) {}
+
     public record Data(String name, Kind kind, BigDecimal targetAmount, Integer emergencyMonths,
-                       Money.Currency currency, LocalDate targetDate, List<UUID> placeIds, List<Part> parts) {}
+                       Money.Currency currency, LocalDate targetDate, List<UUID> placeIds, List<Part> parts,
+                       Inside inside) {
+
+        Data withPlaces(List<UUID> ids) {
+            return new Data(name, kind, targetAmount, emergencyMonths, currency, targetDate, ids, parts, null);
+        }
+    }
 
     /**
      * Una meta con su avance. {@code monthlyNeeded}: cuánto apartar por mes para llegar a la fecha.
@@ -126,6 +141,13 @@ public class GoalService {
     @Transactional
     public GoalView create(UUID spaceId, Data d) {
         spaces.requireWritable(spaceId);
+        if (d.inside() != null) {
+            if (!d.placeIds().isEmpty()) {
+                throw new IllegalArgumentException("o cuentas aparte o dentro de una cuenta, no las dos");
+            }
+            validateAmounts(d);
+            d = d.withPlaces(List.of(envelopeInside(spaceId, d)));
+        }
         validate(spaceId, d);
         int priority = jdbc.sql("SELECT COALESCE(max(priority) + 1, 0) FROM goal WHERE space_id = ?")
             .param(spaceId).query(Integer.class).single();
@@ -153,6 +175,9 @@ public class GoalService {
             .query(String.class).optional().map(Kind::valueOf).orElseThrow(NotFoundException::new);
         if (current != d.kind()) {
             throw new IllegalArgumentException("el tipo de meta no cambia");
+        }
+        if (d.inside() != null) {
+            throw new IllegalArgumentException("el sobre de la meta se crea solo al crearla");
         }
         validate(spaceId, d);
         try {
@@ -206,7 +231,55 @@ public class GoalService {
         }
     }
 
+    /**
+     * Crea el sobre de ahorro de la meta dentro de la cuenta de gastos y le mueve lo ya apartado.
+     * El saldo de la cuenta baja en ese monto; el total en el banco no cambia.
+     * @return el sobre.
+     */
+    private UUID envelopeInside(UUID spaceId, Data d) {
+        UUID parent = d.inside().placeId();
+        if (places.requirePlace(spaceId, parent, false) != d.currency()) {
+            throw new ConflictException("La cuenta tiene que ser de la misma moneda que la meta.");
+        }
+        Money set = new Money(d.inside().amount(), d.currency());
+        LocalDate today = LocalDate.now(COSTA_RICA);
+        String name = d.name().length() > 40 ? d.name().substring(0, 40).strip() : d.name();
+        UUID envelope;
+        try {
+            envelope = places.create(spaceId, new PlaceService.NewPlace(new PlaceName(name), PlaceService.Kind.SOBRE,
+                new Money(BigDecimal.ZERO, d.currency()), today, parent, true)).id();
+        } catch (DuplicateKeyException e) {
+            throw new ConflictException("Ya tienes una cuenta llamada «" + name + "». Ponle otro nombre a la meta.");
+        }
+        if (set.amount().signum() > 0) {
+            places.transfer(spaceId, new PlaceService.NewTransfer(parent, envelope, today, set.amount(),
+                "Apartado para «" + name + "»"));
+        }
+        return envelope;
+    }
+
     private void validate(UUID spaceId, Data d) {
+        validateAmounts(d);
+        if (d.placeIds().isEmpty()) {
+            throw new IllegalArgumentException("la meta necesita al menos una cuenta");
+        }
+        if (d.placeIds().stream().distinct().count() != d.placeIds().size()) {
+            throw new IllegalArgumentException("lugares repetidos");
+        }
+        for (UUID place : d.placeIds()) {
+            if (places.requirePlace(spaceId, place, false) != d.currency()) {
+                throw new ConflictException("Las cuentas de una meta tienen que ser de su misma moneda.");
+            }
+            boolean savings = jdbc.sql("SELECT savings FROM place WHERE id = ? AND space_id = ?")
+                .params(place, spaceId).query(Boolean.class).single();
+            if (!savings) {
+                throw new ConflictException("Esa es una cuenta para gastos: si la ligas, cada gasto contaría como "
+                    + "avance de la meta. Elige «Dentro de mi cuenta de gastos» para apartar el dinero en un sobre.");
+            }
+        }
+    }
+
+    private static void validateAmounts(Data d) {
         if (d.kind() == Kind.NORMAL && (d.targetAmount() == null || d.targetAmount().signum() <= 0)) {
             throw new IllegalArgumentException("monto objetivo");
         }
@@ -216,13 +289,8 @@ public class GoalService {
         if (d.kind() == Kind.EMERGENCIA && (d.emergencyMonths() == null || d.emergencyMonths() < 1 || d.emergencyMonths() > 12)) {
             throw new IllegalArgumentException("meses del fondo de emergencia");
         }
-        if (d.parts().size() > MAX_PARTS || d.placeIds().stream().distinct().count() != d.placeIds().size()) {
-            throw new IllegalArgumentException("partes o lugares");
-        }
-        for (UUID place : d.placeIds()) {
-            if (places.requirePlace(spaceId, place, false) != d.currency()) {
-                throw new ConflictException("Las cuentas de una meta tienen que ser de su misma moneda.");
-            }
+        if (d.parts().size() > MAX_PARTS) {
+            throw new IllegalArgumentException("partes");
         }
         for (Part p : d.parts()) {
             new Money(p.amount(), d.currency());

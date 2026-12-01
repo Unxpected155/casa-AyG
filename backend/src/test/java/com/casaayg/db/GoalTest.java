@@ -85,7 +85,8 @@ class GoalTest extends WebTestSupport {
                 .andExpect(status().isCreated());
         }
         Map<String, Object> body = new HashMap<>(Map.of("name", "Fondo de emergencia", "kind", "EMERGENCIA",
-            "emergencyMonths", 3, "currency", "CRC"));
+            "emergencyMonths", 3, "currency", "CRC",
+            "inside", Map.of("placeId", cuenta.toString(), "amount", "0")));
         Map<String, Object> g = json(as(a, post(base(a) + "/goals").content(toJson(body)))
             .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
         assertThat(num(g, "monthlyExpenses")).isEqualByComparingTo("300000");
@@ -99,12 +100,58 @@ class GoalTest extends WebTestSupport {
         as(a, post(base(a) + "/goals").content(toJson(goal("Uno", "1000", null, List.of(cdp))))).andExpect(status().isCreated());
         as(a, post(base(a) + "/goals").content(toJson(goal("Dos", "1000", null, List.of(cdp))))).andExpect(status().isConflict());
         as(a, post(base(a) + "/goals").content(toJson(goal("Tres", "1000", null, List.of(usd))))).andExpect(status().isConflict());
-        as(a, post(base(a) + "/goals").content(toJson(goal("Uno", "1000", null, List.of())))).andExpect(status().isConflict());
+    }
+
+    @Test
+    void todaMetaTieneCuentaYSoloDeAhorro() throws Exception {
+        UUID bcr = place(a, "BCR", "BANCO", "CRC", "1000000", TODAY);
+        // Sin cuenta, no.
+        as(a, post(base(a) + "/goals").content(toJson(goal("Carro", "1000", null, List.of())))).andExpect(status().isBadRequest());
+        // La cuenta de gastos, directo, tampoco: todo su saldo y cada gasto contarían como avance.
+        as(a, post(base(a) + "/goals").content(toJson(goal("Carro", "1000", null, List.of(bcr))))).andExpect(status().isConflict());
+        assertThat(placeOf(a, bcr)).containsEntry("savings", false);
+    }
+
+    @Test
+    void elFondoDentroDeLaCuentaDeGastosVaEnUnSobreQueLosGastosNoTocan() throws Exception {
+        UUID bcr = place(a, "BCR", "BANCO", "CRC", "1250000", TODAY.minusDays(1));
+        Map<String, Object> body = new HashMap<>(Map.of("name", "Fondo de emergencia", "kind", "EMERGENCIA",
+            "emergencyMonths", 3, "currency", "CRC",
+            "inside", Map.of("placeId", bcr.toString(), "amount", "400000")));
+        Map<String, Object> g = json(as(a, post(base(a) + "/goals").content(toJson(body)))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        assertThat(num(g, "saved")).isEqualByComparingTo("400000");
+        UUID sobre = uuid(((List<?>) g.get("placeIds")).getFirst());
+
+        // El sobre está dentro del banco y es de ahorro; el banco quedó para gastos y el total no cambió.
+        assertThat(placeOf(a, sobre)).containsEntry("kind", "SOBRE").containsEntry("parentId", bcr.toString())
+            .containsEntry("savings", true).containsEntry("goalName", "Fondo de emergencia");
+        assertThat(placeOf(a, bcr)).containsEntry("savings", false);
+        assertThat(num(placeOf(a, bcr), "balance")).isEqualByComparingTo("850000");
+
+        // Un gasto desde el banco no mueve el fondo.
+        as(a, post(base(a) + "/transactions").content(toJson(Map.of("categoryId", supermercado.toString(),
+            "date", TODAY.toString(), "description", "Súper", "amount", "50000", "currency", "CRC",
+            "placeId", bcr.toString())))).andExpect(status().isCreated());
+        assertThat(num(goals(a).getFirst(), "saved")).isEqualByComparingTo("400000");
+
+        // Con un nombre que ya usa otra cuenta, no se crea nada (ni sobre, ni meta, ni movimiento).
+        place(a, "Viaje", "SOBRE", "CRC", "0", TODAY);
+        Map<String, Object> viaje = goal("Viaje", "1000", null, List.of());
+        viaje.put("inside", Map.of("placeId", bcr.toString(), "amount", "1000"));
+        as(a, post(base(a) + "/goals").content(toJson(viaje))).andExpect(status().isConflict());
+        assertThat(goals(a)).hasSize(1);
+        assertThat(num(placeOf(a, bcr), "balance")).isEqualByComparingTo("800000");
+
+        // El sobre se crea solo al crear la meta, no al editarla.
+        Map<String, Object> edit = new HashMap<>(body);
+        edit.put("placeIds", List.of(sobre.toString()));
+        as(a, put(base(a) + "/goals/" + g.get("id")).content(toJson(edit))).andExpect(status().isBadRequest());
     }
 
     @Test
     void losHitosSeAvisanUnaVezYAl100LaMetaQuedaCumplida() throws Exception {
-        UUID sobre = place(a, "Viaje", "SOBRE", "CRC", "600", TODAY.minusDays(1));
+        UUID sobre = savingsPlace(a, "Viaje", "SOBRE", "600", TODAY.minusDays(1));
         UUID bank = place(a, "BAC", "BANCO", "CRC", "5000", TODAY.minusDays(1));
         UUID goal = uuid(json(as(a, post(base(a) + "/goals").content(toJson(goal("Viaje", "1000", null, List.of(sobre)))))
             .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id"));
@@ -151,6 +198,21 @@ class GoalTest extends WebTestSupport {
                 "currency", currency, "openingBalance", opening, "openingDate", date.toString()))))
             .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return uuid(json(body).get("id"));
+    }
+
+    private UUID savingsPlace(TestData.AppUser user, String name, String kind, String opening, LocalDate date)
+            throws Exception {
+        String body = as(user, post(base(user) + "/places").content(toJson(Map.of("name", name, "kind", kind,
+                "currency", "CRC", "openingBalance", opening, "openingDate", date.toString(), "savings", true))))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return uuid(json(body).get("id"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> placeOf(TestData.AppUser user, UUID id) throws Exception {
+        List<Map<String, Object>> all = JSON.readValue(as(user, get(base(user) + "/places")).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString(), List.class);
+        return all.stream().filter(p -> id.toString().equals(p.get("id"))).findFirst().orElseThrow();
     }
 
     private static Map<String, Object> goal(String name, String target, LocalDate date, List<UUID> places) {
