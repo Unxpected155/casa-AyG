@@ -99,7 +99,7 @@ export function Month() {
     if (animated.current === key) return;
     animated.current = key;
     const total = ledger.current?.querySelector<HTMLElement>("[data-count]");
-    if (total) countUp(total, Math.round(summary.expenses.crc), (n) => money(n, "CRC"));
+    if (total) countUp(total, cents(summary.expenses.crc), (n) => money(n, "CRC"));
     return whenMotionAllowed(() => {
       gsap.from(".group .rule-fill", { scaleX: 0, duration: 0.6, ease: "expo.out", stagger: 0.025, clearProps: "transform" });
     });
@@ -137,7 +137,7 @@ export function Month() {
 
         {summary && isCurrentMonth && health?.tithe.filter((t) => t.pending > 0).map((t) => (
           <p key={`diezmo-${t.currency}`} className="notice cdp-due">
-            <span>Diezmo por dar: <strong className="figure">{money(t.pending, t.currency, true)}</strong>.</span>
+            <span>Diezmo por dar: <strong className="figure">{money(t.pending, t.currency)}</strong>.</span>
             <button type="button" className="button secondary small" onClick={() => setGiving(t)}>Darlo</button>
           </p>
         ))}
@@ -193,7 +193,7 @@ export function Month() {
               </button>
               <p className="rate">
                 {summary.usdSellRate
-                  ? <>Dólar a <span className="figure">{money(summary.usdSellRate, "CRC", true)}</span>, venta de referencia del BCCR.</>
+                  ? <>Dólar a <span className="figure">{money(summary.usdSellRate, "CRC")}</span>, venta de referencia del BCCR.</>
                   : <>Todavía no hay tipo de cambio: el total en dólares cuenta solo los dólares.</>}
                 {summary.missingRates && " Algunos movimientos no tienen tipo de cambio de su fecha."}
               </p>
@@ -237,12 +237,12 @@ export function Month() {
  * que queda. Los dólares van aparte, sin convertir, si hubo movimientos en dólares.
  */
 function MonthFlow({ summary }: { summary: Summary }) {
-  // Se redondea antes de restar, para que la frase cuadre a la vista (sin ₡1 de diferencia).
-  const inCrc = Math.round(summary.income.crc);
-  const outCrc = Math.round(summary.expenses.crc);
+  // Al céntimo antes de restar, para que la frase cuadre exacta a la vista.
+  const inCrc = cents(summary.income.crc);
+  const outCrc = cents(summary.expenses.crc);
   // Lo apartado (al CDP o a una meta) no se gastó, pero tampoco está libre: se resta aparte.
-  const savedCrc = Math.round(summary.saved.crc);
-  const left = inCrc - outCrc - savedCrc;
+  const savedCrc = cents(summary.saved.crc);
+  const left = cents(inCrc - outCrc - savedCrc);
   const { income, expenses } = summary;
   return (
     <>
@@ -393,4 +393,9 @@ function LedgerSkeleton() {
       {Array.from({ length: 6 }, (_, i) => <div key={i} className="sk-row" />)}
     </div>
   );
+}
+
+/** Al céntimo, sin el ruido de los decimales binarios (0,1 + 0,2). */
+function cents(n: number): number {
+  return Math.round(n * 100) / 100;
 }

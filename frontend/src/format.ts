@@ -5,11 +5,11 @@ const percent = new Intl.NumberFormat("es-CR", { maximumFractionDigits: 0 });
 
 /**
  * Un monto para mostrar, con punto de miles y coma decimal, igual que al escribirlo:
- * ₡1.234.567 · ₡950.179,50 · $1.234,56. Los dólares siempre con dos decimales.
+ * ₡1.234.567 · ₡950.179,50 · $1.234,56. Exacto, como el banco: los colones llevan céntimos
+ * solo si los hay, y entonces siempre dos (₡950.179,50, nunca ₡950.179,5); los dólares, siempre.
  */
-export function money(amount: number, currency: Currency, exact = false): string {
-  // Exacto: con céntimos solo si los hay, y entonces siempre dos (₡950.179,50, nunca ₡950.179,5).
-  const cents = currency === "USD" || (exact && !Number.isInteger(Math.round(amount * 100) / 100));
+export function money(amount: number, currency: Currency): string {
+  const cents = currency === "USD" || !Number.isInteger(Math.round(amount * 100) / 100);
   const [int, dec] = Math.abs(amount).toFixed(cents ? 2 : 0).split(".");
   const body = groupThousands(int ?? "0") + (dec ? `,${dec}` : "");
   return `${amount < 0 && body.replace(/[.,0]/g, "") !== "" ? "-" : ""}${currency === "USD" ? "$" : "₡"}${body}`;

@@ -166,12 +166,12 @@ function DebtRow({ debt: d, open, readOnly, creditors, who, onToggle, onPay, onD
   // Lo que explica el saldo, en el orden en que pasó: antes de anotarla, abonos, cuota.
   const notes: string[] = [];
   if (!settled) {
-    if (d.paidBefore > 0) notes.push(`${money(d.paidBefore, d.currency, true)} pagados antes`);
+    if (d.paidBefore > 0) notes.push(`${money(d.paidBefore, d.currency)} pagados antes`);
     notes.push(d.payments === 0
       ? (d.paidBefore > 0 ? "sin abonos aquí" : `desde el ${dayMonthLabel(d.borrowedOn)}, sin abonos`)
       : `${d.payments === 1 ? "1 abono" : `${d.payments} abonos`}, el último el ${dayMonthLabel(d.lastPaidOn!)}`);
     if (d.installment != null) {
-      notes.push(`cuota ${money(d.installment, d.currency, true)}${d.installmentDay ? ` los días ${d.installmentDay}` : " al mes"}`);
+      notes.push(`cuota ${money(d.installment, d.currency)}${d.installmentDay ? ` los días ${d.installmentDay}` : " al mes"}`);
     }
   }
   const sentence = (parts: string[]) => {
@@ -194,26 +194,26 @@ function DebtRow({ debt: d, open, readOnly, creditors, who, onToggle, onPay, onD
           <span className={`due-when${due?.late ? " late" : ""}`}>
             {settled
               ? forgivenOnly
-                ? `Te perdonó ${money(d.forgiven, d.currency, true)} el ${dayMonthLabel(d.forgivenOn!)}`
+                ? `Te perdonó ${money(d.forgiven, d.currency)} el ${dayMonthLabel(d.forgivenOn!)}`
                 : `Saldada el ${dayMonthLabel(d.settledOn ?? d.lastPaidOn ?? d.borrowedOn)}`
-                  + (d.forgiven > 0 ? ` · perdonó ${money(d.forgiven, d.currency, true)}` : "")
+                  + (d.forgiven > 0 ? ` · perdonó ${money(d.forgiven, d.currency)}` : "")
               : sentence(notes)}
             {due && <> · {due.late && <Icon name="alert" size={14} />} {due.text}</>}
           </span>
         </span>
         <span className="row-amounts">
           {settled
-            ? <span className="figure">{money(d.amount, d.currency, true)}</span>
+            ? <span className="figure">{money(d.amount, d.currency)}</span>
             : <>
-                <span><span className="debt-left">falta </span><span className="figure">{money(d.remaining, d.currency, true)}</span></span>
-                {covered > 0 && <span className="planned small">de <span className="figure">{money(d.amount, d.currency, true)}</span></span>}
+                <span><span className="debt-left">falta </span><span className="figure">{money(d.remaining, d.currency)}</span></span>
+                {covered > 0 && <span className="planned small">de <span className="figure">{money(d.amount, d.currency)}</span></span>}
               </>}
         </span>
       </button>
       {!settled && (
         <div className="row-rule">
           <span className="rule-fill" style={{ "--fill": ratio } as CSSProperties} role="meter"
-                aria-label={`${d.concept}: cubierto ${money(covered, d.currency, true)} de ${money(d.amount, d.currency, true)}`}
+                aria-label={`${d.concept}: cubierto ${money(covered, d.currency)} de ${money(d.amount, d.currency)}`}
                 aria-valuemin={0} aria-valuemax={d.amount} aria-valuenow={covered} />
         </div>
       )}
@@ -261,7 +261,7 @@ function DebtForm({ debt, creditors, onDone }: { debt?: Debt; creditors: string[
       return setError("Lo que ya le pagaste tiene que ser menor a la deuda. Si ya está pagada, no hace falta anotarla.");
     }
     if (debt && Number(parsed) < debt.paid + debt.forgiven + Number(before)) {
-      return setError(`Ya está cubierto ${money(debt.paid + debt.forgiven + Number(before), debt.currency, true)}: el monto no puede ser menor.`);
+      return setError(`Ya está cubierto ${money(debt.paid + debt.forgiven + Number(before), debt.currency)}: el monto no puede ser menor.`);
     }
     const quota = installment.trim() ? parseAmount(installment) : null;
     if (installment.trim() && (!quota || Number(quota) <= 0)) return setError("Revisa la cuota, por ejemplo 10.000.");
@@ -351,7 +351,7 @@ function DebtForm({ debt, creditors, onDone }: { debt?: Debt; creditors: string[
       </label>
       <p className="hint" id="paid-before-hint">
         {leftPreview !== null
-          ? <>Te quedan <strong className="figure">{money(leftPreview, currency, true)}</strong>. Lo ya pagado no cuenta como gasto de este mes: esa plata salió antes.</>
+          ? <>Te quedan <strong className="figure">{money(leftPreview, currency)}</strong>. Lo ya pagado no cuenta como gasto de este mes: esa plata salió antes.</>
           : "Si ya le pagaste una parte antes de anotarla, ponla aquí: se rebaja de lo que falta."}
       </p>
       <div className="field-row">
@@ -387,11 +387,11 @@ function DebtForm({ debt, creditors, onDone }: { debt?: Debt; creditors: string[
         <div className="debt-forgive">
           {debt.forgiven > 0 ? (
             <button type="button" className="button ghost" onClick={() => void forgive(true)} disabled={busy}>
-              Quitar el perdón de {money(debt.forgiven, debt.currency, true)}
+              Quitar el perdón de {money(debt.forgiven, debt.currency)}
             </button>
           ) : confirmForgive ? (
             <span className="confirm-inline">
-              ¿Te perdonó los {money(debt.remaining, debt.currency, true)} que faltan?
+              ¿Te perdonó los {money(debt.remaining, debt.currency)} que faltan?
               <button type="button" className="button ghost" onClick={() => void forgive(false)} disabled={busy}>Sí</button>
               <button type="button" className="button ghost" onClick={() => setConfirmForgive(false)}>No</button>
             </span>

@@ -242,16 +242,16 @@ function Renew({ place, onDone }: { place: Place; onDone: () => void }) {
         {earned ? (
           <>
             <dl className="renew-sheet">
-              <dt>Interés bruto</dt><dd className="figure">{money(earned.grossInterest, cur, true)}</dd>
-              <dt>Impuesto ({decimal(earned.earned.taxPct)} %)</dt><dd className="figure">− {money(earned.tax, cur, true)}</dd>
-              <dt>Neto a {payoutName}</dt><dd className="figure"><strong>{money(earned.netInterest, cur, true)}</strong></dd>
+              <dt>Interés bruto</dt><dd className="figure">{money(earned.grossInterest, cur)}</dd>
+              <dt>Impuesto ({decimal(earned.earned.taxPct)} %)</dt><dd className="figure">− {money(earned.tax, cur)}</dd>
+              <dt>Neto a {payoutName}</dt><dd className="figure"><strong>{money(earned.netInterest, cur)}</strong></dd>
             </dl>
             <p className="muted small">
               Con los datos de ese plazo: {decimal(earned.earned.rate)} % a {earned.earned.termDays} días.
             </p>
             <label className="check tithe-check">
               <input type="checkbox" checked={tithe} onChange={(e) => setTithe(e.target.checked)} />
-              <span>Dar diezmo · <strong className="figure">{money(earned.tithe, cur, true)}</strong></span>
+              <span>Dar diezmo · <strong className="figure">{money(earned.tithe, cur)}</strong></span>
             </label>
             {tithe && <p className="muted small tithe-help">Se suma a «Diezmo por dar».</p>}
           </>
@@ -319,10 +319,10 @@ function Renew({ place, onDone }: { place: Place; onDone: () => void }) {
         )}
         {shown && (
           <p className="renew-result">
-            El CDP queda en <strong className="figure">{money(shown.newPrincipal, cur, true)}</strong>
+            El CDP queda en <strong className="figure">{money(shown.newPrincipal, cur)}</strong>
             <span className="muted small">
-              {shown.withdrawal > 0 ? ` · ${money(shown.withdrawal, cur, true)} van a ${withdrawName}`
-                : shown.contribution > 0 ? ` · ${money(shown.contribution, cur, true)} salen de ${payoutName}`
+              {shown.withdrawal > 0 ? ` · ${money(shown.withdrawal, cur)} van a ${withdrawName}`
+                : shown.contribution > 0 ? ` · ${money(shown.contribution, cur)} salen de ${payoutName}`
                 : " · sin cambios al capital"}
             </span>
           </p>

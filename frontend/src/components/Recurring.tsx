@@ -69,7 +69,7 @@ export function DueList() {
                   <span className="row-name">{r.name}</span>
                   <span className={`due-when${r.dueDate && r.dueDate <= todayIso() ? " late" : ""}`}>
                     {whenLabel(r)}
-                    {r.expectedAmount != null && <> · <span className="figure">{money(r.expectedAmount, r.currency, true)}</span></>}
+                    {r.expectedAmount != null && <> · <span className="figure">{money(r.expectedAmount, r.currency)}</span></>}
                   </span>
                 </span>
                 <button type="button" className="button secondary small" onClick={() => setPaying(r)}>Ya lo pagué</button>
@@ -83,7 +83,7 @@ export function DueList() {
                   <span className="row-name">Cuota de {d.creditor}</span>
                   <span className={`due-when${d.installmentDueDate && d.installmentDueDate <= todayIso() ? " late" : ""}`}>
                     {whenLabel({ dueDate: d.installmentDueDate })}
-                    {" · "}<span className="figure">{money(installmentLeft(d), d.currency, true)}</span>
+                    {" · "}<span className="figure">{money(installmentLeft(d), d.currency)}</span>
                     {d.paidThisMonth > 0 && " por completar"}
                   </span>
                 </span>
@@ -137,7 +137,7 @@ export function RecurringManager({ readOnly }: { readOnly: boolean }) {
                   {r.dueDay ? `día ${r.dueDay} · aviso ${BEFORE_LABEL[r.notifyDaysBefore]}` : "sin fecha fija, sin aviso"}
                 </span>
               </span>
-              {r.expectedAmount != null && <span className="figure">{money(r.expectedAmount, r.currency, true)}</span>}
+              {r.expectedAmount != null && <span className="figure">{money(r.expectedAmount, r.currency)}</span>}
             </button>
             {editing === r && <RecurringForm item={r} onDone={() => setEditing(null)} />}
           </li>
