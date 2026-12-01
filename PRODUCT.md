@@ -8,9 +8,11 @@ Llevar las finanzas personales y del hogar durante toda la vida, para ser respon
 dinero: saber cuánto tengo, cuánto entra y sale, si voy bien, y avanzar hacia cualquier meta
 (fondo de emergencia, casarse, un carro, el retiro). En colones y dólares, sin hojas de cálculo.
 
-Para quién: hoy, una pareja (gabito y Alli). Está preparada para que sus mejores amigos la
-usen si les sirve, cada pareja en su propio servidor (ver [docs/instalar-para-amigos.md](docs/instalar-para-amigos.md)).
-No es un servicio público.
+Para quién: hoy, una pareja (gabito y Alli). En prueba con familia y amigos (una persona sola y
+dos parejas), cada casa con su propia app y su propia base de datos en el servidor de Gabito (ver
+[docs/casas-en-mi-servidor.md](docs/casas-en-mi-servidor.md)); quien prefiera su propio servidor
+sigue [docs/instalar-para-amigos.md](docs/instalar-para-amigos.md). No es un servicio público: la
+prueba sirve para ver si la app le sirve a más gente antes de pensar en venderla.
 
 ## Usuario principal
 Personas que no usan mucha tecnología ni saben de finanzas. La app se entiende sin explicación
@@ -228,4 +230,7 @@ y el dinero personal, facturas y tiquetes, historia, «¿Voy bien?», notificaci
 | 2026-12-01 | Toda meta tiene al menos una cuenta, y solo cuentas de ahorro | «Cada dinero tiene que estar relacionado con una cuenta»; una cuenta de gastos ligada contaba cada gasto como avance y todo su saldo como ahorrado | No |
 | 2026-12-01 | Fondo (o meta) dentro de la cuenta de gastos: un sobre de ahorro dentro de esa cuenta, creado al crear la meta con lo ya apartado (opción A, elegida entre sobre y monto fijo a mano) | Los gastos no tocan el fondo y el total del banco sigue cuadrando; usa los sobres que ya existían | No |
 | 2026-12-01 | El nombre de la meta es una sugerencia en gris («Mi meta», «Fondo de emergencia») que cambia con la pestaña; si el fondo queda sin nombre, se llama «Fondo de emergencia» | Cambiar de pestaña dejaba escrito el nombre del otro tipo | No |
+| 2026-12-01 | El código de inscripción o de recuperación se formatea solo al escribirlo: mayúsculas y un guion cada 4 caracteres; lo que no puede ir en un código se ignora | La persona no tiene que preocuparse por mayúsculas ni guiones | No |
+| 2026-12-01 | Prueba con la mamá de Gabito, Jhoel y Sebas: cada casa con su propia app, base de datos y dirección (`casa-<nombre>`), todas en el servidor de Gabito y compartidas por Tailscale; Gabito actualiza todas a la vez, primero la suya | Instalar en ~20 min en vez de ~3 h por casa, sin que creen cuentas de Oracle ni Google; los datos de cada casa no se tocan entre sí. Reemplaza, para la prueba, «cada uno en su servidor» | Sí |
+| 2026-12-01 | Los respaldos de esas casas se cifran con la llave de Gabito (y con la de la casa si la quiere) y van a su Drive | Una persona poco técnica puede perder su llave; Gabito ya administra el servidor | Sí |
 | 2026-12-01 | «Ya lo pagué» revisa primero si ya hay un gasto anotado de la misma categoría y moneda en ese mes, sin ligar, y pregunta «¿Es este gasto…?» antes de anotar uno nuevo | Evitar duplicados cuando el pago ya se anotó desde «Anotar» | No |

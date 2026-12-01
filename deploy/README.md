@@ -12,6 +12,11 @@ iPhone / laptop ──(tailnet, WireGuard)──▶ tailscale serve :443 (HTTPS 
                                 internet    db (Postgres, solo lectura + volumen)
 ```
 
+Casas de prueba (familia y amigos) en este mismo servidor, cada una con su app, su BD y su máquina de
+Tailscale: [docs/casas-en-mi-servidor.md](../docs/casas-en-mi-servidor.md). Los scripts `backup.sh`,
+`restore.sh` y `deploy.sh` aceptan la casa (`principal` por defecto); `casa-desplegar.sh` actualiza todas,
+la principal primero.
+
 ## Primera vez
 
 1. Crear la instancia (ver bitácora) y entrar por SSH con la llave `casa-ayg`.
