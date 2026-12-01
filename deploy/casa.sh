@@ -49,7 +49,8 @@ SQL
     usuario="${3:-}"
     [[ $usuario =~ ^[a-z][a-z0-9._-]{1,29}$ ]] || { echo "Falta el usuario (p. ej. lucia)." >&2; exit 1; }
     echo "Código de inscripción nuevo de «$usuario» (vence en 24 h; el anterior deja de servir):"
-    "${compose[@]}" exec -T db psql -U casaayg_owner -d casaayg -tA       -v ON_ERROR_STOP=1 -v u="$usuario" <<'SQL'
+    "${compose[@]}" exec -T db psql -U casaayg_owner -d casaayg -tA \
+      -v ON_ERROR_STOP=1 -v u="$usuario" <<'SQL'
 SELECT admin_new_enrollment_code(:'u');
 SQL
     ;;
