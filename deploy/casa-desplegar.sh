@@ -5,7 +5,8 @@
 # Pasos: 1) la imagen del último commit de main, que el workflow «Imagen» construyó con éxito;
 # 2) sus dos attestations (procedencia SLSA y SBOM CycloneDX): que existan en GitHub para ese
 # digest, que las firmara el workflow image.yml de main con un certificado de Sigstore y que la
-# firma sea válida; 3) respaldo; 4) deploy.sh por digest; 5) que la app quede sana y sin errores.
+# firma sea válida; 3) respaldo de todas las casas; 4) deploy.sh por digest, primero la casa
+# principal y después las de prueba (docs/casas-en-mi-servidor.md); 5) que cada app quede sana.
 # Si algo falla, se detiene SIN instalar nada.
 #
 # Diferencia con verificar desde la PC (`gh attestation verify`): aquí no se valida la cadena del
@@ -20,8 +21,9 @@ REPO=Unxpected155/casa-AyG
 IMAGE=ghcr.io/unxpected155/casa-ayg
 API=https://api.github.com/repos/$REPO
 SIGNER="URI:https://github.com/$REPO/.github/workflows/image.yml@refs/heads/main"
-ENV_FILE=/etc/casa-ayg/casa-ayg.env
 GIT=(git -c safe.directory=/opt/casa-ayg)
+
+. /opt/casa-ayg/deploy/casas.sh
 
 paso() { echo "▸ $*"; }
 falla() { echo "✗ $*" >&2; echo "✗ No se instaló nada." >&2; exit 1; }
@@ -72,29 +74,48 @@ verificar "https://slsa.dev/provenance/v1"
 verificar "https://cyclonedx.org/bom"
 paso "Firmas verificadas: procedencia y SBOM, del workflow image.yml de main."
 
-# ¿Ya está esa?
-if grep -qxF "APP_IMAGE=$IMAGE@$digest" "$ENV_FILE" 2>/dev/null; then
-  echo "✓ Esa versión ya está desplegada. Nada que hacer."
+# ¿Qué casas faltan? Primero la principal (la de Gabito: si algo sale mal, se nota ahí antes que
+# en las de los demás), después las de prueba.
+pendientes=()
+for id in principal $(casas_lista); do
+  grep -qxF "APP_IMAGE=$IMAGE@$digest" "$(casa_env "$id")" 2>/dev/null || pendientes+=("$id")
+done
+if [[ ${#pendientes[@]} -eq 0 ]]; then
+  echo "✓ Esa versión ya está desplegada en todas las casas. Nada que hacer."
   exit 0
 fi
+paso "Casas por actualizar: ${pendientes[*]}"
 
-# 3. Respaldo antes de tocar nada.
+# 3. Respaldo de todas las casas antes de tocar nada.
 paso "Respaldo…"
 systemctl start casa-ayg-backup.service
 [[ $(systemctl show -p Result --value casa-ayg-backup.service) == success ]] || falla "El respaldo no terminó bien."
 
-# 4. Desplegar por digest.
-paso "Desplegando…"
-started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-bash deploy/deploy.sh "$IMAGE@$digest" > "$tmp/deploy.log" 2>&1 || { tail -5 "$tmp/deploy.log" >&2; falla "deploy.sh falló."; }
-
-# 5. Que quede sana y sin errores en los registros.
-sleep 8
-estado=$(docker inspect --format '{{.State.Health.Status}}' casa-ayg-app-1)
-lineas=$(docker logs --since "$started" casa-ayg-app-1 2>&1 | wc -l)
-errores=$(docker logs --since "$started" casa-ayg-app-1 2>&1 | grep -ciE ' ERROR |Exception' || true)
-[[ $estado == healthy ]] || { echo "✗ La app quedó «$estado». Revisa: sudo docker logs casa-ayg-app-1" >&2; exit 1; }
-[[ $lineas -gt 0 ]] || echo "! No pude leer los registros de la app; revísalos luego." >&2
-[[ $errores -eq 0 ]] || echo "! Hay $errores línea(s) de error en los registros: sudo docker logs casa-ayg-app-1" >&2
-echo "✓ Listo: ${sha:0:7} desplegada, respaldo hecho, app sana ($lineas líneas de registro, $errores errores)."
+# 4 y 5. Desplegar por digest cada casa y revisar que quede sana y sin errores. Si la principal
+# falla, no se toca ninguna otra.
+revisar() {
+  local id=$1 since=$2 c estado lineas errores
+  c=$(casa_contenedor_app "$id")
+  sleep 8
+  estado=$(docker inspect --format '{{.State.Health.Status}}' "$c")
+  lineas=$(docker logs --since "$since" "$c" 2>&1 | wc -l)
+  errores=$(docker logs --since "$since" "$c" 2>&1 | grep -ciE ' ERROR |Exception' || true)
+  [[ $estado == healthy ]] || { echo "✗ La app de «$id» quedó «$estado». Revisa: sudo docker logs $c" >&2; return 1; }
+  [[ $lineas -gt 0 ]] || echo "! No pude leer los registros de «$id»; revísalos luego." >&2
+  [[ $errores -eq 0 ]] || echo "! «$id» tiene $errores línea(s) de error en los registros: sudo docker logs $c" >&2
+  echo "✓ «$id» sana ($lineas líneas de registro, $errores errores)."
+}
+fallidas=()
+for id in "${pendientes[@]}"; do
+  paso "Desplegando «$id»…"
+  started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  if bash deploy/deploy.sh "$IMAGE@$digest" "$id" > "$tmp/deploy-$id.log" 2>&1 && revisar "$id" "$started"; then
+    continue
+  fi
+  tail -5 "$tmp/deploy-$id.log" >&2
+  [[ $id == principal ]] && falla "La casa principal no quedó bien; no se tocó ninguna otra."
+  fallidas+=("$id")
+done
+[[ ${#fallidas[@]} -eq 0 ]] || { echo "✗ No quedaron bien: ${fallidas[*]}. Las demás sí se actualizaron." >&2; exit 1; }
+echo "✓ Listo: ${sha:0:7} desplegada en ${pendientes[*]}, con respaldo previo."
 echo "  Cierra la app de Casa A&G en el teléfono y ábrela de nuevo para ver los cambios."
