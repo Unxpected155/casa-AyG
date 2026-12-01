@@ -102,6 +102,15 @@ class TransactionController {
 
     record DebtLink(UUID debtId) {}
 
+    record RecurringLink(UUID recurringId) {}
+
+    /** Ligar un gasto ya anotado a un pago fijo, o soltarlo ({@code recurringId}: null). */
+    @PutMapping("/{id}/recurring")
+    public TransactionView linkRecurring(@PathVariable UUID spaceId, @PathVariable UUID id,
+                                        @RequestBody RecurringLink body) {
+        return transactions.linkRecurring(spaceId, id, body.recurringId());
+    }
+
     /** Ligar un gasto ya anotado a una deuda, o soltarlo ({@code debtId}: null). */
     @PutMapping("/{id}/debt")
     TransactionView linkDebt(@PathVariable UUID spaceId, @PathVariable UUID id, @RequestBody DebtLink body) {

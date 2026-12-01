@@ -71,6 +71,44 @@ class RecurringPaymentTest extends WebTestSupport {
     }
 
     @Test
+    void unGastoYaAnotadoSeLigaAlPagoFijoYSeSuelta() throws Exception {
+        UUID aporte = create(a, "Aporte", TODAY.getDayOfMonth(), "100000", 0);
+        UUID cuenta;
+        try (Connection su = asSuperuser()) {
+            cuenta = TestData.newPlace(su, a.personalSpace(), a.id());
+        }
+        Map<String, Object> gasto = new HashMap<>(Map.of("categoryId", servicios.toString(), "date", TODAY.toString(),
+            "description", "Aporte", "amount", "100000", "currency", "CRC", "placeId", cuenta.toString()));
+        UUID tx = uuid(json(as(a, post(base(a) + "/transactions").content(toJson(gasto)))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id"));
+        assertThat(paid(a, aporte)).isNull();
+
+        as(a, put(base(a) + "/transactions/" + tx + "/recurring").content(toJson(Map.of("recurringId", aporte.toString()))))
+            .andExpect(status().isOk());
+        assertThat(paid(a, aporte)).isEqualTo(tx.toString());
+
+        // B no lo toca; un ingreso no es un pago fijo.
+        as(b, put(base(a) + "/transactions/" + tx + "/recurring").content(toJson(Map.of("recurringId", aporte.toString()))))
+            .andExpect(status().isNotFound());
+        Map<String, Object> ingreso = new HashMap<>(gasto);
+        ingreso.put("categoryId", salario.toString());
+        UUID sueldo = uuid(json(as(a, post(base(a) + "/transactions").content(toJson(ingreso)))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id"));
+        as(a, put(base(a) + "/transactions/" + sueldo + "/recurring").content(toJson(Map.of("recurringId", aporte.toString()))))
+            .andExpect(status().isConflict());
+
+        Map<String, Object> soltar = new HashMap<>();
+        soltar.put("recurringId", null);
+        as(a, put(base(a) + "/transactions/" + tx + "/recurring").content(toJson(soltar))).andExpect(status().isOk());
+        assertThat(paid(a, aporte)).isNull();
+    }
+
+    private Object paid(TestData.AppUser user, UUID recurringId) throws Exception {
+        return month(user, TODAY).stream().filter(r -> recurringId.toString().equals(r.get("id"))).findFirst()
+            .orElseThrow().get("paidTransactionId");
+    }
+
+    @Test
     void sinDiaDePagoNoHayAviso() throws Exception {
         create(a, "Gas", null, null, 0);
         assertThat(reminders(TODAY)).noneMatch(r -> r.startsWith(a.id() + "|Gas"));
