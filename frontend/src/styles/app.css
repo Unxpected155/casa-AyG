@@ -332,6 +332,7 @@
 
 .idle-toggle {
   margin-top: calc(-1 * var(--s3));
+  margin-bottom: var(--s6);
 }
 
 /* ---------- Movimientos ---------- */
