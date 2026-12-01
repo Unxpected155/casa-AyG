@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Atender una casa de este servidor (la principal o una de prueba). Guía: docs/casas-en-mi-servidor.md.
+#
+# Uso:  sudo bash /opt/casa-ayg/deploy/casa.sh <id|principal> <qué>
+#   lista                         las casas de prueba que hay (sin <id>:  casa.sh lista)
+#   estado                        contenedores, versión y dirección
+#   usuario <usuario> "<Nombre>"  crea a una persona y muestra su código de inscripción (24 h)
+#   registros                     las últimas 100 líneas de la app
+#   respaldo                      un respaldo cifrado ahora
+#   borrar                        (solo casas de prueba) borra la casa y TODOS sus datos del servidor;
+#                                 antes hace un respaldo. Pide escribir el nombre de la casa.
+set -euo pipefail
+
+[[ $EUID -eq 0 ]] || { echo "Córrelo con sudo." >&2; exit 1; }
+. "$(dirname "$(readlink -f "$0")")/casas.sh"
+
+if [[ ${1:-} == lista ]]; then
+  echo "principal"
+  casas_lista
+  exit 0
+fi
+
+ID="${1:-}"; QUE="${2:-}"
+[[ -n $ID && -n $QUE ]] || { sed -n '4,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
+casa_existe_o_falla "$ID"
+casa_compose "$ID" compose
+cd "$REPO_DIR"
+
+case $QUE in
+  estado)
+    "${compose[@]}" ps
+    grep -E '^(PUBLIC_HOST|APP_IMAGE)=' "$(casa_env "$ID")"
+    ;;
+  usuario)
+    usuario="${3:-}"; nombre="${4:-}"
+    [[ $usuario =~ ^[a-z][a-z0-9._-]{1,29}$ ]] \
+      || { echo "El usuario va en minúsculas, sin espacios ni tildes (p. ej. lucia)." >&2; exit 1; }
+    [[ -n $nombre && ${#nombre} -le 40 && $nombre != *"'"* ]] \
+      || { echo "Falta el nombre a mostrar (hasta 40 letras, sin comillas), p. ej. \"Lucía\"." >&2; exit 1; }
+    echo "Código de inscripción de $nombre (vence en 24 h; dáselo en persona):"
+    "${compose[@]}" exec -T db psql -U casaayg_owner -d casaayg -tA \
+      -v ON_ERROR_STOP=1 -v u="$usuario" -v n="$nombre" <<'SQL'
+SELECT admin_create_user(:'u', :'n');
+SQL
+    ;;
+  registros)
+    docker logs --tail 100 "$(casa_contenedor_app "$ID")"
+    ;;
+  respaldo)
+    bash "$REPO_DIR/deploy/backup.sh" "$ID"
+    ;;
+  borrar)
+    [[ $ID != principal ]] || { echo "La casa principal no se borra con este script." >&2; exit 1; }
+    echo "Esto borra la casa «$ID» y TODOS sus datos de este servidor (los respaldos en Drive quedan)."
+    read -r -p "Escribe el nombre de la casa para seguir: " answer
+    [[ $answer == "$ID" ]] || { echo "No coincide. No se borró nada." >&2; exit 1; }
+    if "${compose[@]}" ps --status running --services 2>/dev/null | grep -qx db; then
+      bash "$REPO_DIR/deploy/backup.sh" "$ID" || { echo "El respaldo falló. No se borró nada." >&2; exit 1; }
+    fi
+    "${compose[@]}" down --volumes --remove-orphans
+    rm -rf "${CASAS_DIR:?}/$ID"
+    echo "✓ Casa «$ID» borrada. Borra también la máquina casa-$ID en el panel de Tailscale (Machines)."
+    ;;
+  *)
+    echo "No conozco «$QUE». Opciones: estado, usuario, registros, respaldo, borrar." >&2
+    exit 1
+    ;;
+esac

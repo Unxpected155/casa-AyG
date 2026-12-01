@@ -1,0 +1,141 @@
+# Una casa más en el mismo servidor (prueba con familia y amigos, ver docs/casas-en-mi-servidor.md).
+# Cada casa tiene su propia app, su propia base de datos, sus propios secretos y su propia
+# máquina en Tailscale (casa-<id>.<tu-red>.ts.net). No se usa directo: lo llaman los scripts
+# con  docker compose -p casa-<id> --env-file /etc/casa-ayg/casas/<id>/casa.env -f deploy/compose.casa.yaml
+#
+# Diferencias con compose.yaml (la casa principal):
+#   - Un contenedor de Tailscale por casa le da su propio nombre y su HTTPS; la app comparte su
+#     red (network_mode), así que no se publica ningún puerto en el servidor.
+#   - Memoria menor: la casa principal ya mantiene el servidor sobre el umbral de inactividad de
+#     Oracle, así que estas no necesitan reservar 1,28 GB.
+#
+# Variables (en casa.env, que crea deploy/casa-nueva.sh):
+#   CASA_ID      nombre corto de la casa (minúsculas), p. ej. mami
+#   CASA_DIR     /etc/casa-ayg/casas/<id>
+#   PUBLIC_HOST  casa-<id>.<tu-red>.ts.net
+#   APP_IMAGE    imagen por DIGEST
+#   CASA_HEAP    memoria de Java (por defecto 512m)
+# TS_AUTHKEY NO se guarda en casa.env: casa-nueva.sh la pasa una sola vez, para unir la máquina.
+
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  db:
+    <<: *hardening
+    image: postgres:18.7@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553
+    environment:
+      POSTGRES_DB: casaayg
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_superuser_password
+    secrets: [db_superuser_password, db_owner_password, db_app_password]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ../docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    read_only: true
+    tmpfs: [/var/run/postgresql, /tmp]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    mem_limit: 512m
+    pids_limit: 200
+    cpus: 0.5
+    shm_size: 128m
+    networks: [db]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d casaayg"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  # La máquina de esta casa en Tailscale: nombre propio, HTTPS y nada más. Modo userspace (el de
+  # fábrica): no necesita /dev/net/tun ni capacidades.
+  tailscale:
+    <<: *hardening
+    image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    hostname: casa-${CASA_ID:?falta CASA_ID}
+    environment:
+      TS_HOSTNAME: casa-${CASA_ID}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      # Solo la primera vez (lo pasa casa-nueva.sh); después entra con el estado guardado.
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_AUTH_ONCE: "true"
+      TS_EXTRA_ARGS: --advertise-tags=tag:casa
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tsstate:/var/lib/tailscale
+      # Carpeta (no archivo): así lo pide Tailscale para notar cambios.
+      - ./tailscale:/config:ro
+    cap_drop: [ALL]
+    mem_limit: 192m
+    pids_limit: 100
+    cpus: 0.25
+    # db: para que la app (que usa esta misma red) llegue a la BD. egress: Tailscale y el tipo de
+    # cambio de Hacienda.
+    networks: [db, egress]
+
+  app:
+    <<: *hardening
+    image: ${APP_IMAGE:?falta APP_IMAGE (imagen por digest)}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      CASAAYG_SECRETS_DIR: /run/secrets/
+      CASAAYG_DB_URL: jdbc:postgresql://db:5432/casaayg
+      CASAAYG_RP_ID: ${PUBLIC_HOST:?falta PUBLIC_HOST}
+      CASAAYG_ORIGINS: https://${PUBLIC_HOST}
+      CASAAYG_PUSH_SUBJECT: https://${PUBLIC_HOST}
+      CASAAYG_HACIENDA_ID: ${HACIENDA_ID:-}
+      JAVA_TOOL_OPTIONS: -Xms128m -Xmx${CASA_HEAP:-512m}
+    secrets: [db_owner_password, db_app_password, vapid_private_key, vapid_public_key, tax_id_key,
+              gmail_token_key, google_oauth_client]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: [ALL]
+    mem_limit: 1g
+    pids_limit: 300
+    cpus: 1.0
+    # Usa la red del contenedor de Tailscale: escucha en su 127.0.0.1:8080, que solo ve Tailscale.
+    network_mode: service:tailscale
+    depends_on:
+      db:
+        condition: service_healthy
+      tailscale:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+
+networks:
+  db:
+    internal: true
+  egress: {}
+
+volumes:
+  pgdata: {}
+  tsstate: {}
+
+secrets:
+  db_superuser_password:
+    file: ${CASA_DIR:?falta CASA_DIR}/secrets/db_superuser_password
+  db_owner_password:
+    file: ${CASA_DIR}/secrets/db_owner_password
+  db_app_password:
+    file: ${CASA_DIR}/secrets/db_app_password
+  vapid_private_key:
+    file: ${CASA_DIR}/secrets/vapid_private_key
+  vapid_public_key:
+    file: ${CASA_DIR}/secrets/vapid_public_key
+  tax_id_key:
+    file: ${CASA_DIR}/secrets/tax_id_key
+  gmail_token_key:
+    file: ${CASA_DIR}/secrets/gmail_token_key
+  google_oauth_client:
+    file: ${CASA_DIR}/secrets/google_oauth_client
