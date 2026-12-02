@@ -3,6 +3,7 @@ import { api, messageOf } from "../api";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { currentMonth } from "../format";
+import { HOUSE_NAME } from "../houseName";
 import { navigate, type Route } from "../router";
 import { useApp } from "../state";
 
@@ -57,7 +58,7 @@ export function Guide() {
   return (
     <Shell>
       <h1 className="page-title">Guía</h1>
-      <p className="muted">Cómo empezar y cómo usar Casa A&amp;G cada semana y cada mes.</p>
+      <p className="muted">Cómo empezar y cómo usar {HOUSE_NAME} cada semana y cada mes.</p>
 
       <section className="block" aria-labelledby="g-dia">
         <h2 id="g-dia" className="section-title">El primer día</h2>

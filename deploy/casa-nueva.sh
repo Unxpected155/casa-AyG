@@ -38,7 +38,14 @@ suffix=$(tailscale status --json | jq -r '.MagicDNSSuffix // empty')
 [[ -n $suffix ]] || { echo "No pude leer el nombre de la red de Tailscale (¿está encendido?)." >&2; exit 1; }
 HOST="casa-$ID.$suffix"
 
+read -r -p "¿Cómo se llama la app de esta casa? (p. ej. «Casa de Mami»; hasta 24 letras): " NOMBRE
+NOMBRE=$(echo "$NOMBRE" | xargs)
+casa_nombre_valido "$NOMBRE" \
+  || { echo "El nombre lleva de 2 a 24 letras, números, espacios, «&», «.» o «-» (sin comillas)." >&2; exit 1; }
+
+echo
 echo "Casa nueva: $ID"
+echo "  Nombre:    $NOMBRE"
 echo "  Dirección: https://$HOST"
 echo "  Versión:   ${image#*@}"
 echo
@@ -56,6 +63,7 @@ PUBLIC_HOST=$HOST
 CASA_HEAP=512m
 APP_IMAGE=$image
 EOF
+casa_poner_nombre "$DIR/casa.env" "$NOMBRE"
 chmod 0600 "$DIR/casa.env"
 
 casa_compose "$ID" compose
@@ -81,7 +89,7 @@ if [[ $got != "$HOST" ]]; then
 fi
 
 echo
-echo "✓ Casa «$ID» lista en https://$HOST"
+echo "✓ Casa «$ID» («$NOMBRE») lista en https://$HOST"
 echo "  Siguientes pasos (docs/casas-en-mi-servidor.md):"
 echo "  1. Crear a cada persona:  sudo bash $REPO_DIR/deploy/casa.sh $ID usuario <usuario> \"<Nombre>\""
 echo "  2. En el panel de Tailscale, compartir la máquina casa-$ID con el correo de cada persona."

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { HOUSE_NAME } from "./houseName";
 import { navigate, useRoute } from "./router";
 import { Account } from "./screens/Account";
 import { Enroll, Login } from "./screens/Login";
@@ -35,7 +36,7 @@ export function App() {
   // Pública: se ve con o sin sesión.
   if (route === "/privacidad") return <Privacy />;
   if (session.kind === "loading") {
-    return <div className="boot" aria-busy="true"><Mark className="small" /><span className="boot-mark">Casa A&amp;G</span></div>;
+    return <div className="boot" aria-busy="true"><Mark className="small" /><span className="boot-mark">{HOUSE_NAME}</span></div>;
   }
   if (session.kind === "unreachable") return <Unreachable reason={session.reason} />;
   if (session.kind === "anonymous") return <Login />;

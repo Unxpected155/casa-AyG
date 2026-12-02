@@ -1,4 +1,5 @@
 import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
+import { HOUSE_NAME } from "../houseName";
 import { navigate } from "../router";
 import { useApp } from "../state";
 import { Icon } from "./Icon";
@@ -7,7 +8,7 @@ import { Icon } from "./Icon";
 function ProblemScreen({ title, children, actions }: { title: string; children: ReactNode; actions: ReactNode }) {
   return (
     <main className="problem" id="contenido">
-      <span className="boot-mark" aria-hidden="true">Casa A&amp;G</span>
+      <span className="boot-mark" aria-hidden="true">{HOUSE_NAME}</span>
       <h1>{title}</h1>
       {children}
       <div className="problem-actions">{actions}</div>

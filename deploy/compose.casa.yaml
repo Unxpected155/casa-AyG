@@ -15,6 +15,7 @@
 #   PUBLIC_HOST  casa-<id>.<tu-red>.ts.net
 #   APP_IMAGE    imagen por DIGEST
 #   CASA_HEAP    memoria de Java (por defecto 512m)
+#   CASA_NOMBRE  nombre con que se ve la app, p. ej. 'Casa de Mami'
 # TS_AUTHKEY NO se guarda en casa.env: casa-nueva.sh la pasa una sola vez, para unir la máquina.
 
 x-hardening: &hardening
@@ -89,6 +90,8 @@ services:
       CASAAYG_ORIGINS: https://${PUBLIC_HOST}
       CASAAYG_PUSH_SUBJECT: https://${PUBLIC_HOST}
       CASAAYG_HACIENDA_ID: ${HACIENDA_ID:-}
+      # Nombre con que se ve la app (casa.sh <casa> nombre "…"); sin él, «Casa A&G».
+      CASAAYG_HOUSE_NAME: ${CASA_NOMBRE:-}
       JAVA_TOOL_OPTIONS: -Xms128m -Xmx${CASA_HEAP:-512m}
     secrets: [db_owner_password, db_app_password, vapid_private_key, vapid_public_key, tax_id_key,
               gmail_token_key, google_oauth_client]

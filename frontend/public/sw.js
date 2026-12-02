@@ -12,7 +12,7 @@ self.addEventListener("push", (event) => {
   } catch {
     data = {};
   }
-  const title = typeof data.title === "string" ? data.title : "Casa A&G";
+  const title = typeof data.title === "string" ? data.title : "Aviso";
   const body = typeof data.body === "string" ? data.body : "";
   // Solo rutas propias: nunca una URL externa que venga en el mensaje.
   const url = typeof data.url === "string" && data.url.startsWith("/") && !data.url.startsWith("//") ? data.url : "/";

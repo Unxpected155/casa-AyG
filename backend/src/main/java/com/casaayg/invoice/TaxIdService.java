@@ -72,7 +72,7 @@ public class TaxIdService {
         String digits = normalize(raw).orElseThrow(IllegalArgumentException::new);
         Boolean ok = jdbc.sql("SELECT tax_id_set(?)").param(hmac(digits)).query(Boolean.class).single();
         if (!Boolean.TRUE.equals(ok)) {
-            throw new ConflictException("Esa cédula ya la tiene otra persona en Casa A&G.");
+            throw new ConflictException("Esa cédula ya la tiene otra persona en esta app.");
         }
     }
 

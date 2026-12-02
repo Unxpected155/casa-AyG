@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { messageOf } from "../api";
 import { Mark } from "../components/Mark";
 import { codeChange } from "../format";
+import { HOUSE_NAME } from "../houseName";
 import { gsap, useGSAP, whenMotionAllowed } from "../motion";
 import { navigate } from "../router";
 import { useApp } from "../state";
@@ -54,7 +55,7 @@ export function Login() {
     <div className="cover-page">
       <div className="cover" ref={cover}>
         <Mark />
-        <h1 className="cover-title">Casa A&amp;G</h1>
+        <h1 className="cover-title">{HOUSE_NAME}</h1>
         <p className="cover-sub">Tu dinero, con calma.</p>
 
         {passkeysSupported() ? (

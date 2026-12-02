@@ -29,8 +29,10 @@ Tu teléfono ───────(tu red de Tailscale)────────�
 - **Los respaldos se cifran con la llave de Gabito** y se guardan en su Drive. Si quieren, también
   con una llave de ellos (sección 5).
 - **Es una prueba.** Si un día la dejan de usar, Gabito borra su casa y sus datos.
-- **El nombre de su casa es para siempre** (va en la dirección y la huella se ata a él). Elíjanlo
-  bien: minúsculas, sin espacios ni tildes.
+- **El nombre corto de su casa es para siempre** (va en la dirección y la huella se ata a él).
+  Elíjanlo bien: minúsculas, sin espacios ni tildes (`mami`).
+- **El nombre de su app sí se puede cambiar** (el que ven en la pantalla de inicio, p. ej.
+  «Casa de Mami»).
 
 ---
 
@@ -119,7 +121,9 @@ ssh ubuntu@casa-ayg
 sudo bash /opt/casa-ayg/deploy/casa-nueva.sh mami
 ```
 
-Te pide la llave, que pegas y no se ve en pantalla. En unos minutos termina con
+Te pregunta **cómo se llama la app** de esa casa (lo que verán en la pantalla de inicio, p. ej.
+`Casa de Mami`; hasta 24 letras) y después la llave, que pegas y no se ve en pantalla. En unos
+minutos termina con
 `✓ Casa «mami» lista en https://casa-mami.<tu-red>.ts.net`. La versión de la app es la misma que la tuya.
 
 ### 2.3 Crear a cada persona
@@ -184,7 +188,13 @@ sudo bash /opt/casa-ayg/deploy/casa.sh lista                # qué casas hay
 sudo bash /opt/casa-ayg/deploy/casa.sh mami estado          # contenedores, versión y dirección
 sudo bash /opt/casa-ayg/deploy/casa.sh mami registros       # si algo falla
 sudo bash /opt/casa-ayg/deploy/casa.sh mami respaldo        # un respaldo ahora
+sudo bash /opt/casa-ayg/deploy/casa.sh mami nombre "Casa de Mami"   # cambiar el nombre de la app
 ```
+
+Al cambiar el nombre, la app se reinicia un momento. En los teléfonos, el ícono de la pantalla de
+inicio conserva el nombre viejo hasta que lo quiten y lo vuelvan a agregar (en iPhone también se
+puede renombrar a mano). Tu propia casa se cambia igual, con `principal` en vez de `mami`; sin
+nombre se llama «Casa A&G».
 
 Si alguien pierde el teléfono y sus códigos de recuperación, o no usó su código a tiempo, se le
 da uno nuevo (el anterior deja de servir):

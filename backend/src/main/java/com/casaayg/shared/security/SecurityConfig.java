@@ -61,6 +61,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.casaayg.audit.AuditService;
 import com.casaayg.shared.db.AsUser;
+import com.casaayg.shared.web.HouseName;
 import com.casaayg.shared.web.WebPagesConfig;
 
 import jakarta.servlet.FilterChain;
@@ -87,7 +88,7 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, CasaSecurityProperties props, JdbcClient jdbc,
             LoginThrottle throttle, SessionRegistry sessionRegistry, SessionRevoker revoker,
-            AuditService audit, AsUser asUser) throws Exception {
+            AuditService audit, AsUser asUser, HouseName houseName) throws Exception {
 
         CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfTokens.setCookieCustomizer(cookie -> cookie.secure(true).sameSite("Strict").path("/"));
@@ -118,7 +119,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/**").access(passkeySession())
                 .anyRequest().denyAll())
             .webAuthn(webAuthn -> webAuthn
-                .rpName("Casa A&G")
+                // El nombre que muestra el teléfono junto a la passkey: el de esta casa.
+                .rpName(houseName.value())
                 .rpId(props.rpId())
                 .allowedOrigins(props.origins())
                 .disableDefaultRegistrationPage(true)
