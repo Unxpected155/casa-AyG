@@ -36,6 +36,8 @@ spring:
       enabled: false
 
 casaayg:
+  # El nombre de la app en esta instalación (pantalla de inicio, portada, passkey). Ver HouseName.
+  house-name: ${CASAAYG_HOUSE_NAME:Casa A&G}
   push:
     # VAPID "sub": en producción, https://<PUBLIC_HOST> (ver deploy/compose.yaml).
     subject: ${CASAAYG_PUSH_SUBJECT:}

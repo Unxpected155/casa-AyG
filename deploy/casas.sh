@@ -15,6 +15,19 @@ casa_valida() {
   [[ $1 =~ ^[a-z][a-z0-9]{1,19}$ && $1 != ayg && $1 != principal ]]
 }
 
+# Nombre con que se ve la app de una casa (pantalla de inicio, portada, passkey): 2 a 24 letras,
+# números, espacios, «&», «.» o «-». Lo mismo que acepta HouseName.java.
+casa_nombre_valido() {
+  local LC_ALL=C.UTF-8  # tildes y ñ cuentan como letras, aunque sudo no traiga el idioma
+  [[ ${#1} -ge 2 && ${#1} -le 24 && $1 =~ ^[[:alnum:]\ \&.-]+$ ]]
+}
+
+# Escribe CASA_NOMBRE en el archivo de entorno (entre comillas simples: docker compose no lo interpreta).
+casa_poner_nombre() {
+  sed -i '/^CASA_NOMBRE=/d' "$1"
+  printf "CASA_NOMBRE='%s'\n" "$2" >> "$1"
+}
+
 # Las casas de prueba que existen, una por línea.
 casas_lista() {
   local f

@@ -1,10 +1,12 @@
+import { HOUSE_NAME } from "../houseName";
+
 /** Política de privacidad: pública (la pide Google para conectar el buzón de facturas). */
 export function Privacy() {
   return (
     <main className="privacy">
-      <h1 className="page-title">Privacidad de Casa A&amp;G</h1>
+      <h1 className="page-title">Privacidad de {HOUSE_NAME}</h1>
       <p>
-        Casa A&amp;G es una aplicación privada para llevar las finanzas de un hogar. Solo la usan las personas que viven
+        {HOUSE_NAME} es una aplicación privada para llevar las finanzas de un hogar. Solo la usan las personas que viven
         en él y solo se abre desde sus propios dispositivos, por una red privada. No tiene anuncios ni vende ni comparte
         datos con nadie.
       </p>

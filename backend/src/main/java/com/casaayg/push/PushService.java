@@ -28,6 +28,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import com.casaayg.shared.db.AsUser;
 import com.casaayg.shared.security.CurrentUser;
 import com.casaayg.shared.web.ConflictException;
+import com.casaayg.shared.web.HouseName;
 import com.casaayg.shared.web.NotFoundException;
 
 /**
@@ -49,11 +50,13 @@ public class PushService {
     private final JdbcClient jdbc;
     private final WebPushSender sender;
     private final AsUser asUser;
+    private final String houseName;
 
-    PushService(JdbcClient jdbc, WebPushSender sender, AsUser asUser) {
+    PushService(JdbcClient jdbc, WebPushSender sender, AsUser asUser, HouseName houseName) {
         this.jdbc = jdbc;
         this.sender = sender;
         this.asUser = asUser;
+        this.houseName = houseName.value();
     }
 
     public record Subscription(String endpoint, String p256dh, String auth) {}
@@ -128,7 +131,7 @@ public class PushService {
     /** Prueba desde la app: llega a los dispositivos de quien la pide, sin reglas de tipo. */
     public int test() {
         requireEnabled();
-        return deliver(CurrentUser.require(), "Casa A&G", "Las notificaciones funcionan en este dispositivo.", "/cuenta");
+        return deliver(CurrentUser.require(), houseName, "Las notificaciones funcionan en este dispositivo.", "/cuenta");
     }
 
     // --- Avisos programados ----------------------------------------------------------------

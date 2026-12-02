@@ -7,6 +7,8 @@
 #   usuario <usuario> "<Nombre>"  crea a una persona y muestra su código de inscripción (24 h)
 #   codigo <usuario>              código de inscripción nuevo para alguien que ya existe (perdió
 #                                 sus dispositivos y sus códigos, o no usó el primero a tiempo)
+#   nombre "<Nombre de la app>"   cambia el nombre con que se ve la app (pantalla de inicio,
+#                                 portada, passkey); reinicia la app un momento
 #   registros                     las últimas 100 líneas de la app
 #   respaldo                      un respaldo cifrado ahora
 #   borrar                        (solo casas de prueba) borra la casa y TODOS sus datos del servidor;
@@ -23,7 +25,7 @@ if [[ ${1:-} == lista ]]; then
 fi
 
 ID="${1:-}"; QUE="${2:-}"
-[[ -n $ID && -n $QUE ]] || { sed -n '4,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
+[[ -n $ID && -n $QUE ]] || { sed -n '4,16p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
 casa_existe_o_falla "$ID"
 casa_compose "$ID" compose
 cd "$REPO_DIR"
@@ -31,7 +33,7 @@ cd "$REPO_DIR"
 case $QUE in
   estado)
     "${compose[@]}" ps
-    grep -E '^(PUBLIC_HOST|APP_IMAGE)=' "$(casa_env "$ID")"
+    grep -E '^(PUBLIC_HOST|APP_IMAGE|CASA_NOMBRE)=' "$(casa_env "$ID")"
     ;;
   usuario)
     usuario="${3:-}"; nombre="${4:-}"
@@ -54,6 +56,15 @@ SQL
 SELECT admin_new_enrollment_code(:'u');
 SQL
     ;;
+  nombre)
+    nombre=$(echo "${3:-}" | xargs)
+    casa_nombre_valido "$nombre" \
+      || { echo "El nombre lleva de 2 a 24 letras, números, espacios, «&», «.» o «-», p. ej. \"Casa de Mami\"." >&2; exit 1; }
+    casa_poner_nombre "$(casa_env "$ID")" "$nombre"
+    "${compose[@]}" up -d --wait --wait-timeout 300 app
+    echo "✓ La app de «$ID» ahora se llama «$nombre»."
+    echo "  En los teléfonos: quitar el ícono de la pantalla de inicio y volver a agregarlo para ver el nombre nuevo."
+    ;;
   registros)
     docker logs --tail 100 "$(casa_contenedor_app "$ID")"
     ;;
@@ -73,7 +84,7 @@ SQL
     echo "✓ Casa «$ID» borrada. Borra también la máquina casa-$ID en el panel de Tailscale (Machines)."
     ;;
   *)
-    echo "No conozco «$QUE». Opciones: estado, usuario, codigo, registros, respaldo, borrar." >&2
+    echo "No conozco «$QUE». Opciones: estado, usuario, codigo, nombre, registros, respaldo, borrar." >&2
     exit 1
     ;;
 esac

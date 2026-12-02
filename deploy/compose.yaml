@@ -4,6 +4,7 @@
 # Variables (en /etc/casa-ayg/casa-ayg.env, fuera del repo):
 #   APP_IMAGE   imagen por DIGEST, p. ej. ghcr.io/unxpected155/casa-ayg@sha256:…
 #   PUBLIC_HOST nombre en la tailnet, p. ej. casa-ayg.tu-red.ts.net
+#   CASA_NOMBRE (opcional) nombre con que se ve la app; sin él, «Casa A&G»
 #
 # Nada se publica a internet: la app escucha solo en 127.0.0.1 y `tailscale serve` le pone
 # HTTPS y la expone únicamente a los dispositivos de la tailnet (ADR-003).
@@ -61,6 +62,8 @@ services:
       CASAAYG_PUSH_SUBJECT: https://${PUBLIC_HOST}
       # Cédula con que firma Hacienda sus respuestas (se confirma con la primera factura real).
       CASAAYG_HACIENDA_ID: ${HACIENDA_ID:-}
+      # Nombre con que se ve la app (casa.sh <casa> nombre "…"); sin él, «Casa A&G».
+      CASAAYG_HOUSE_NAME: ${CASA_NOMBRE:-}
       # Heap fijo y reservado al arrancar: sin redimensionar la memoria en caliente y con el
       # servidor por encima del umbral de inactividad de Oracle Always Free (20 % de RAM).
       JAVA_TOOL_OPTIONS: -Xms1280m -Xmx1280m -XX:+AlwaysPreTouch
