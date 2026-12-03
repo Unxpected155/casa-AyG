@@ -121,30 +121,43 @@ ssh ubuntu@casa-ayg
 sudo bash /opt/casa-ayg/deploy/casa-nueva.sh mami
 ```
 
-Te pregunta **cómo se llama la app** de esa casa (lo que verán en la pantalla de inicio, p. ej.
-`Casa de Mami`; hasta 24 letras) y después la llave, que pegas y no se ve en pantalla. En unos
-minutos termina con
-`✓ Casa «mami» lista en https://casa-mami.<tu-red>.ts.net`. La versión de la app es la misma que la tuya.
+Te pregunta, en este orden:
+1. **Cómo se llama la app** de esa casa: lo que verán en la pantalla de inicio, p. ej. `Casa de Mami`
+   (hasta 24 letras).
+2. **Las personas de la casa**: el usuario de cada una (minúsculas, sin tildes, p. ej. `sofia`) y
+   el nombre que verá en la app (`Sofía`). Enter vacío para terminar. Para una pareja, los dos.
+3. **La llave** de Tailscale, que pegas y no se ve en pantalla.
 
-### 2.3 Crear a cada persona
+En unos minutos termina con `✓ Casa «mami» («Casa de Mami») lista en https://casa-mami.<tu-red>.ts.net`,
+el **código de inscripción** de cada persona y lo que falta. La versión de la app es la misma que la tuya.
+
+### 2.3 Los códigos de inscripción
+
+Cada código sirve **una sola vez** y vence en **24 horas**: crea a las personas el mismo día que les
+vas a dar el código. Si no, deja vacía la lista de personas en `casa-nueva.sh` y créalas después,
+una por una:
 
 ```bash
 sudo bash /opt/casa-ayg/deploy/casa.sh mami usuario mami "Mami"
 ```
 
-Devuelve un **código de inscripción** de un solo uso que vence en **24 horas**. Dáselo en persona.
+Se puede dar en persona o **por WhatsApp**, que ya va cifrado. Un código solo no alcanza para entrar:
+la app únicamente abre desde el Tailscale de alguien con quien compartiste la máquina. Para que no
+quede guardado en el chat, mándalo como **foto de «ver una vez»** o pídeles que borren el mensaje al
+entrar. Si alguien dice que su código «ya se usó», dale uno nuevo (`casa.sh mami codigo <usuario>`).
 
-Para una pareja, crea a los dos (`... sebas usuario sebas "Sebas"` y `... sebas usuario <pareja> "<Nombre>"`).
-Después, uno de los dos entra a **Más → La casa** y le propone al otro unir sus finanzas.
+En una pareja, después de entrar los dos, uno entra a **Más → La casa** y le propone al otro unir
+sus finanzas.
 
 ### 2.4 Compartir su máquina
 
-En <https://login.tailscale.com/admin/machines> → `casa-mami` → los tres puntos → **Share…** →
+Esto no lo puede hacer el script: Tailscale no ofrece una forma de mandar invitaciones desde la
+terminal. En <https://login.tailscale.com/admin/machines> → `casa-mami` → los tres puntos → **Share…** →
 escribe el correo de la persona → **Share**. A cada persona de la casa, su propia invitación.
 
 Compartir no la vuelve miembro de tu red: solo ve **esa** máquina.
 
-### 2.5 En el teléfono de cada persona (con ella al lado)
+### 2.5 En el teléfono de cada persona (con ella al lado o en una llamada)
 
 1. Instalar **Tailscale** (App Store o Play Store) y entrar con su cuenta de Google (cualquiera).
 2. Abrir el correo de invitación y **aceptarla**. En la app de Tailscale aparece `casa-mami`.

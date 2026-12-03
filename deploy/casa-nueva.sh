@@ -6,8 +6,10 @@
 #   <id>: nombre corto en minúsculas, p. ej. mami, jhoel, sebas. Es para siempre: queda en la
 #   dirección de la app y las passkeys se atan a ella.
 #
-# Pide una llave de Tailscale (tskey-auth-…), creada en el panel con la etiqueta tag:casa. La usa
-# una sola vez para unir la máquina y no la guarda en ningún archivo.
+# Pregunta, al principio, el nombre de la app y las personas de la casa; después pide una llave de
+# Tailscale (tskey-auth-…), creada en el panel con la etiqueta tag:casa. La usa una sola vez para
+# unir la máquina y no la guarda en ningún archivo. Al final crea a cada persona, muestra su código
+# de inscripción y dice con quién compartir la máquina en Tailscale (eso se hace en el panel).
 set -euo pipefail
 
 [[ $EUID -eq 0 ]] || { echo "Córrelo con sudo:  sudo bash /opt/casa-ayg/deploy/casa-nueva.sh <id>" >&2; exit 1; }
@@ -43,9 +45,29 @@ NOMBRE=$(echo "$NOMBRE" | xargs)
 casa_nombre_valido "$NOMBRE" \
   || { echo "El nombre lleva de 2 a 24 letras, números, espacios, «&», «.» o «-» (sin comillas)." >&2; exit 1; }
 
+# Las personas se crean al final, cuando la app ya arrancó. Sus códigos vencen en 24 h.
+echo
+echo "Personas de la casa. Sus códigos de inscripción vencen en 24 horas: si no los vas a mandar hoy,"
+echo "deja esto vacío y créalas después con  casa.sh $ID usuario <usuario> \"<Nombre>\"."
+USUARIOS=(); PERSONAS=()
+while :; do
+  read -r -p "  Usuario (minúsculas, p. ej. sofia; Enter si no hay más): " u
+  [[ -z $u ]] && break
+  casa_usuario_valido "$u" || { echo "    Va en minúsculas, sin espacios ni tildes."; continue; }
+  [[ " ${USUARIOS[*]} " == *" $u "* ]] && { echo "    «$u» ya está en la lista."; continue; }
+  read -r -p "  Nombre que verá en la app (p. ej. Sofía): " n
+  casa_persona_valida "$n" || { echo "    Hasta 40 letras, sin comillas. Vuelve a empezar con el usuario."; continue; }
+  USUARIOS+=("$u"); PERSONAS+=("$n")
+done
+
 echo
 echo "Casa nueva: $ID"
 echo "  Nombre:    $NOMBRE"
+if [[ ${#USUARIOS[@]} -gt 0 ]]; then
+  for i in "${!USUARIOS[@]}"; do echo "  Persona:   ${USUARIOS[$i]} («${PERSONAS[$i]}»)"; done
+else
+  echo "  Personas:  ninguna por ahora"
+fi
 echo "  Dirección: https://$HOST"
 echo "  Versión:   ${image#*@}"
 echo
@@ -90,6 +112,23 @@ fi
 
 echo
 echo "✓ Casa «$ID» («$NOMBRE») lista en https://$HOST"
-echo "  Siguientes pasos (docs/casas-en-mi-servidor.md):"
-echo "  1. Crear a cada persona:  sudo bash $REPO_DIR/deploy/casa.sh $ID usuario <usuario> \"<Nombre>\""
-echo "  2. En el panel de Tailscale, compartir la máquina casa-$ID con el correo de cada persona."
+
+# Las personas, con su código. Si una falla, las demás se crean igual.
+for i in "${!USUARIOS[@]}"; do
+  echo
+  bash "$REPO_DIR/deploy/casa.sh" "$ID" usuario "${USUARIOS[$i]}" "${PERSONAS[$i]}" \
+    || echo "✗ No pude crear a «${USUARIOS[$i]}». Repite:  sudo bash $REPO_DIR/deploy/casa.sh $ID usuario ${USUARIOS[$i]} \"${PERSONAS[$i]}\"" >&2
+done
+
+echo
+echo "Falta (docs/casas-en-mi-servidor.md):"
+[[ ${#USUARIOS[@]} -gt 0 ]] \
+  || echo "  • Crear a cada persona:  sudo bash $REPO_DIR/deploy/casa.sh $ID usuario <usuario> \"<Nombre>\""
+echo "  • Compartir la máquina en Tailscale (Tailscale no deja hacerlo desde aquí):"
+echo "    https://login.tailscale.com/admin/machines → casa-$ID → ⋯ → Share… → Share by email"
+if [[ ${#USUARIOS[@]} -gt 0 ]]; then
+  echo "    con el correo de: $(IFS=,; echo "${PERSONAS[*]}" | sed 's/,/, /g')"
+else
+  echo "    con el correo de cada persona."
+fi
+echo "  • En cada teléfono: Tailscale, aceptar la invitación, abrir https://$HOST y «Tengo un código»."
