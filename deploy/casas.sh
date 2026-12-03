@@ -28,6 +28,17 @@ casa_poner_nombre() {
   printf "CASA_NOMBRE='%s'\n" "$2" >> "$1"
 }
 
+# Usuario de una persona: minúsculas, sin espacios ni tildes (p. ej. sofia).
+casa_usuario_valido() {
+  [[ $1 =~ ^[a-z][a-z0-9._-]{1,29}$ ]]
+}
+
+# Nombre que la persona ve en la app (p. ej. Sofía): hasta 40 letras, sin comillas simples.
+casa_persona_valida() {
+  local LC_ALL=C.UTF-8
+  [[ -n $1 && ${#1} -le 40 && $1 != *"'"* ]]
+}
+
 # Las casas de prueba que existen, una por línea.
 casas_lista() {
   local f

@@ -37,9 +37,9 @@ case $QUE in
     ;;
   usuario)
     usuario="${3:-}"; nombre="${4:-}"
-    [[ $usuario =~ ^[a-z][a-z0-9._-]{1,29}$ ]] \
+    casa_usuario_valido "$usuario" \
       || { echo "El usuario va en minúsculas, sin espacios ni tildes (p. ej. lucia)." >&2; exit 1; }
-    [[ -n $nombre && ${#nombre} -le 40 && $nombre != *"'"* ]] \
+    casa_persona_valida "$nombre" \
       || { echo "Falta el nombre a mostrar (hasta 40 letras, sin comillas), p. ej. \"Lucía\"." >&2; exit 1; }
     echo "Código de inscripción de $nombre (vence en 24 h; dáselo en persona):"
     "${compose[@]}" exec -T db psql -U casaayg_owner -d casaayg -tA \
