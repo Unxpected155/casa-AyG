@@ -27,6 +27,8 @@
 }
 
 .wordmark span {
+  /* En un flex, el espacio entre «Casa» y el resto del nombre se pierde: se pone aquí. */
+  margin-inline-start: 0.25em;
   color: var(--accent);
   font-style: italic;
 }
