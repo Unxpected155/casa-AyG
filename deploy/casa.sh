@@ -41,7 +41,7 @@ case $QUE in
       || { echo "El usuario va en minúsculas, sin espacios ni tildes (p. ej. lucia)." >&2; exit 1; }
     casa_persona_valida "$nombre" \
       || { echo "Falta el nombre a mostrar (hasta 40 letras, sin comillas), p. ej. \"Lucía\"." >&2; exit 1; }
-    echo "Código de inscripción de $nombre (vence en 24 h; dáselo en persona):"
+    echo "Código de inscripción de $nombre (vence en 24 h; en persona o por WhatsApp, mejor como foto de «ver una vez»):"
     "${compose[@]}" exec -T db psql -U casaayg_owner -d casaayg -tA \
       -v ON_ERROR_STOP=1 -v u="$usuario" -v n="$nombre" <<'SQL'
 SELECT admin_create_user(:'u', :'n');
@@ -50,7 +50,7 @@ SQL
   codigo)
     usuario="${3:-}"
     [[ $usuario =~ ^[a-z][a-z0-9._-]{1,29}$ ]] || { echo "Falta el usuario (p. ej. lucia)." >&2; exit 1; }
-    echo "Código de inscripción nuevo de «$usuario» (vence en 24 h; el anterior deja de servir):"
+    echo "Código de inscripción nuevo de «$usuario» (vence en 24 h; el anterior deja de servir; en persona o por WhatsApp):"
     "${compose[@]}" exec -T db psql -U casaayg_owner -d casaayg -tA \
       -v ON_ERROR_STOP=1 -v u="$usuario" <<'SQL'
 SELECT admin_new_enrollment_code(:'u');

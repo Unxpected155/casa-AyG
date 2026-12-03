@@ -3,6 +3,7 @@ import { gsap, useGSAP, whenMotionAllowed } from "../motion";
 import { monthLabel } from "../format";
 import { navigate, useRoute, type Route } from "../router";
 import { useApp } from "../state";
+import { HOUSE_NAME, HOUSE_NAME_LEAD, HOUSE_NAME_REST } from "../houseName";
 import { Hint } from "./Hint";
 import { Icon, type IconName } from "./Icon";
 import { OfflineStrip } from "./Problem";
@@ -75,8 +76,8 @@ export function Shell({ children, withMonth = false, ownTitle = false, onAdd }: 
     <div className="shell">
       <OfflineStrip online={online} />
       <header className="topbar">
-        <a className="wordmark" href="/" onClick={(e) => { e.preventDefault(); navigate("/"); }}>
-          Casa <span>A&amp;G</span>
+        <a className="wordmark" href="/" aria-label={HOUSE_NAME} onClick={(e) => { e.preventDefault(); navigate("/"); }}>
+          {HOUSE_NAME_LEAD}{HOUSE_NAME_REST && <span>{HOUSE_NAME_REST}</span>}
         </a>
         {visible.length > 1 && (
           <div className="space-switch" role="group" aria-label="Espacio">
