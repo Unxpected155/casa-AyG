@@ -46,6 +46,12 @@ class BudgetController {
         return budgets.fixedFloor(spaceId, year, month);
     }
 
+    @GetMapping("/earmarked")
+    List<BudgetService.Earmarked> earmarked(@PathVariable UUID spaceId, @PathVariable @Min(2000) @Max(2100) int year,
+                                            @PathVariable @Min(1) @Max(12) int month) {
+        return budgets.earmarked(spaceId, year, month);
+    }
+
     @PutMapping
     List<Line> replace(@PathVariable UUID spaceId, @PathVariable @Min(2000) @Max(2100) int year,
                        @PathVariable @Min(1) @Max(12) int month, @Valid @RequestBody BudgetRequest body) {

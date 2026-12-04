@@ -59,6 +59,38 @@ y con calma en la noche (revisar cómo va el mes).
     el sobre no se toca. En Cuentas, debajo de los sobres de un banco, sale el total del banco
     (lo que dice el estado de cuenta).
 
+### Apartados (definido el 2026-12-04)
+Juntar desde ya, poco a poco o de una vez, el dinero de un gasto futuro, y que al llegar su
+fecha se sume solo al presupuesto de ese mes.
+- **Qué es:** un sobre ligado a una **fecha y una categoría de gasto** («Marchamo · 15 abr 2027»).
+  No es ahorro: no es meta, no cuenta en la tasa de ahorro, el planeador ni el diezmo. Vive en
+  una cuenta de La casa o personal, en la moneda de esa cuenta. Un sobre normal puede volverse
+  apartado (lo que tiene cuenta desde ese momento) y un apartado puede volver a ser sobre normal.
+- **Monto a juntar:** opcional. **Fecha estricta** («tiene que estar ese día», por defecto) o
+  **flexible** («se puede aplazar»); se puede cambiar después.
+- **Repetir:** cada X semanas, cada X meses, un día fijo en los meses elegidos, o sin repetir.
+  Solo existe la siguiente: se crea cuando se usa o se cierra la anterior, con la misma meta.
+- **Recomendación del mes:** con monto, lo que falta entre los meses que quedan antes de la fecha
+  (si la fecha cae este mes, lo que falta completo). Si «Te sobra» no alcanza, primero los
+  estrictos por fecha y luego los flexibles; si no alcanza para uno, se dice con calma y el campo
+  queda vacío para que la persona escriba su cifra. Sin monto, solo se muestra cuánto sobra.
+- **Antes de la fecha:** el saldo del apartado sigue en Disponible pero se resta de «Te sobra» y
+  no se reparte al cerrar el mes. Sacar dinero antes es quitarlo del apartado.
+- **En el mes de la fecha:** el presupuesto de la categoría es lo escrito **más** lo apartado
+  (saldo del sobre al empezar el mes más lo que se le agregue ese mes), con el desglose a la vista.
+  En dólares se convierte con el tipo de cambio del BCCR del día 1, fijo todo el mes. Desde ese
+  mes ya no se resta aparte de «Te sobra». «Saqué dinero de este sobre» pide monto (lleno con
+  todo) y cuenta destino, y queda como una transferencia.
+- **Si falta dinero al llegar la fecha:** flexible, la app ofrece aplazarlo; estricto, se usa lo
+  que haya y Plan muestra cuánto faltó.
+- **Resumen y cierre:** el mes en que se aparta muestra «Apartado para {mes}» (resta de lo que
+  quedó); el mes de la fecha, «Viene de {mes}» (suma). No es ingreso. El cierre de La casa usa
+  esos números. Si al cerrar el mes de la fecha quedó dinero, la app pregunta: devolverlo a la
+  cuenta, pasarlo a otro sobre o dejarlo para la próxima vez.
+- **Dónde se ve:** en Plan, una línea «Ver mis apartados · N tocan este mes» que abre la lista;
+  en Plan de un mes futuro, en cada categoría, «Ya tienes ₡X en…» o «Apartar desde ya»; en
+  Cuentas, como sobres con su fecha. Sin pestaña nueva ni avisos push.
+
 ### Fondo de emergencia
 - Meta por defecto: 3 meses de gastos, configurable por la persona.
 - Gastos de referencia: promedio de los meses cerrados que tienen datos (hasta 3). Si todavía
@@ -236,3 +268,13 @@ y el dinero personal, facturas y tiquetes, historia, «¿Voy bien?», notificaci
 | 2026-12-01 | «Ya lo pagué» revisa primero si ya hay un gasto anotado de la misma categoría y moneda en ese mes, sin ligar, y pregunta «¿Es este gasto…?» antes de anotar uno nuevo | Evitar duplicados cuando el pago ya se anotó desde «Anotar» | No |
 | 2026-12-01 | Cada instalación tiene su propio nombre de app (p. ej. «Casa de Mami»), que pone Gabito al crear la casa y puede cambiar con un comando; se ve en la pantalla de inicio, la pestaña, la portada, el encabezado de carga, la passkey y la notificación de prueba. Sin nombre, «Casa A&G». El ícono es el mismo para todas | Que cada casa del piloto sienta la app suya y que Gabito distinga en su teléfono la de prueba de la real. Las casas no lo cambian solas desde Perfil: se puede agregar después si hace falta | Sí |
 | 2026-12-03 | Los códigos de inscripción de las casas de prueba se pueden mandar por WhatsApp (mejor como foto de «ver una vez»), no solo en persona; `casa-nueva.sh` crea a las personas y muestra sus códigos en el mismo paso | Gabito no siempre puede estar con ellos. Un código robado no alcanza: la app solo abre desde el Tailscale de alguien con la máquina compartida, el código sirve una vez y vence en 24 h | Sí |
+| 2026-12-04 | «Apartados»: sobres ligados a una fecha y una categoría para juntar el dinero de un gasto futuro; no son metas ni ahorro | Pagar el presupuesto de un mes con dinero de meses anteriores sin inflar la tasa de ahorro | No |
+| 2026-12-04 | Lo apartado se **suma** a lo escrito en el presupuesto de la categoría en el mes de la fecha (no «el mayor»), con desglose | El apartado es dinero extra para ese gasto | No |
+| 2026-12-04 | Antes de la fecha, lo apartado se resta de «Te sobra» y no se reparte al cerrar el mes; desde el mes de la fecha ya no se resta aparte | No gastarlo antes ni contarlo dos veces | No |
+| 2026-12-04 | Monto a juntar opcional; fecha estricta (por defecto) o flexible; los estrictos tienen prioridad en la recomendación | En la vida real un sobre puede no tener meta; unos gastos no se pueden mover | No |
+| 2026-12-04 | Recomendación: lo que falta entre los meses que quedan, solo si «Te sobra» alcanza; si no, mensaje calmado y campo vacío | La decisión es de la persona | No |
+| 2026-12-04 | Repetir cada X semanas, cada X meses o un día fijo en los meses elegidos; solo existe la siguiente repetición | Gastos que se repiten sin llenar la lista | No |
+| 2026-12-04 | Al llegar la fecha la persona registra «Saqué dinero de este sobre» (monto y cuenta); lo que sobre se decide al cerrar el mes | En el banco el dinero se saca a mano | No |
+| 2026-12-04 | Apartados en dólares se manejan en dólares; al sumarse al presupuesto se convierten con el BCCR del día 1 del mes | La conversión es real; el presupuesto no cambia cada día | Sí |
+| 2026-12-04 | En el resumen: «Apartado para {mes}» resta en el mes en que se aparta y «Viene de {mes}» suma en el mes de la fecha; no es ingreso | Que el mes del gasto no parezca gastado de más | No |
+| 2026-12-04 | Apartados se ven desde una línea en Plan («Ver mis apartados · N tocan este mes»), no en una pestaña nueva | La barra ya tiene 5 pestañas y se usa al planear, no a diario; se revisa si se vuelve de uso diario | Sí |

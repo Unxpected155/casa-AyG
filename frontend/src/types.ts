@@ -186,12 +186,48 @@ export interface Place {
   goalName: string | null;
   /** Lugar de ahorro (V24): su saldo es «Ahorrado», no «Disponible». */
   savings: boolean;
+  /** Si es un apartado (V35): la fecha de su gasto. */
+  earmarkDue: string | null;
+}
+
+export type RepeatUnit = "SEMANAS" | "MESES" | "MESES_FIJOS";
+
+/** Un apartado (GET /api/spaces/{id}/earmarks). Montos en la moneda del sobre. */
+export interface Earmark {
+  id: string;
+  placeId: string;
+  placeName: string;
+  parentId: string | null;
+  currency: Currency;
+  balance: number;
+  categoryId: string;
+  categoryName: string;
+  dueDate: string;
+  target: number | null;
+  strict: boolean;
+  repeatUnit: RepeatUnit | null;
+  repeatEvery: number | null;
+  repeatMonths: number[] | null;
+  /** JUNTANDO (antes de su mes), ESTE_MES (su mes) o TERMINO (ya pasó). */
+  state: "JUNTANDO" | "ESTE_MES" | "TERMINO";
+  addedThisMonth: number;
+  needThisMonth: number | null;
+  recommended: number | null;
+  notEnough: boolean;
+  missing: number | null;
+}
+
+export interface Earmarks {
+  leftoverCrc: number;
+  usdRate: number | null;
+  dueThisMonth: number;
+  items: Earmark[];
 }
 
 /** «¿Voy bien?» (GET /api/spaces/{id}/health). Montos en colones salvo los de cada deuda. */
 export interface Health {
   today: string;
-  money: { saved: number; available: number; pending: number; leftover: number; missingRate: boolean };
+  money: { saved: number; available: number; pending: number; earmarked: number; leftover: number; missingRate: boolean };
   savingsRate: { month: number | null; savedMonth: number; incomeMonth: number; average: number | null; averageMonths: number };
   emergency: {
     goalId: string; name: string; currency: Currency; saved: number;
@@ -299,6 +335,8 @@ export interface SummaryLine {
   /** Planeado menos lo gastado, en colones (negativo si se pasó). null sin presupuesto. */
   remainingCrc: number | null;
   status: Status;
+  /** Lo apartado para esta categoría este mes (ya está dentro de plannedCrc). */
+  earmarkedCrc: number;
 }
 
 export interface Summary {
@@ -312,6 +350,9 @@ export interface Summary {
   percentOfIncome: Partial<Record<Group, number>>;
   /** Lo ahorrado (movido a un CDP o a una meta): no es gasto, pero cuenta en el % de ahorro. */
   saved: Totals;
+  /** Lo apartado este mes para meses que vienen (resta) y lo que viene de apartados de antes (suma). */
+  earmarkedOutCrc: number;
+  earmarkedInCrc: number;
 }
 
 export interface BudgetLine {
@@ -376,6 +417,8 @@ export interface ClosePreview {
   expenses: number;
   /** Lo movido a un CDP o a una meta de la casa ese mes: sale antes de calcular lo que sobró. */
   saved: number;
+  /** Lo apartado para meses que vienen menos lo que vino de apartados de antes. */
+  earmarked: number;
   surplus: number;
   personalFloor: number;
   bonusPct: number;

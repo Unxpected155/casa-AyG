@@ -244,7 +244,10 @@ function MonthFlow({ summary }: { summary: Summary }) {
   const outCrc = cents(summary.expenses.crc);
   // Lo apartado (al CDP o a una meta) no se gastó, pero tampoco está libre: se resta aparte.
   const savedCrc = cents(summary.saved.crc);
-  const left = cents(inCrc - outCrc - savedCrc);
+  // Apartados: lo apartado para meses que vienen tampoco está libre; lo que viene de antes sí.
+  const earmarkOut = cents(summary.earmarkedOutCrc ?? 0);
+  const earmarkIn = cents(summary.earmarkedInCrc ?? 0);
+  const left = cents(inCrc - outCrc - savedCrc - earmarkOut + earmarkIn);
   const { income, expenses } = summary;
   return (
     <>
@@ -264,6 +267,13 @@ function MonthFlow({ summary }: { summary: Summary }) {
           <>Van <strong data-count className="figure expense">{money(outCrc, "CRC")}</strong> en gastos este mes.</>
         )}
       </p>
+      {(earmarkOut !== 0 || earmarkIn !== 0) && (
+        <p className="overview-detail">
+          {earmarkIn > 0 && <>De lo que apartaste antes vienen <span className="figure">{money(earmarkIn, "CRC")}</span> para este mes. </>}
+          {earmarkOut > 0 && <>Apartaste <span className="figure">{money(earmarkOut, "CRC")}</span> para meses que vienen.</>}
+          {earmarkOut < 0 && <>Sacaste <span className="figure">{money(-earmarkOut, "CRC")}</span> de apartados antes de su fecha.</>}
+        </p>
+      )}
       {(income.usd > 0 || expenses.usd > 0) && (
         <p className="overview-detail">
           En dólares:
