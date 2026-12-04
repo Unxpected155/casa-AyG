@@ -14,6 +14,7 @@ import { House } from "./screens/House";
 import { Invoices } from "./screens/Invoices";
 import { More } from "./screens/More";
 import { Debts } from "./screens/Debts";
+import { Earmarks } from "./screens/Earmarks";
 import { Privacy } from "./screens/Privacy";
 import { Welcome } from "./screens/Welcome";
 import { Guide } from "./screens/Guide";
@@ -54,6 +55,7 @@ export function App() {
     case "/facturas": return <Invoices />;
     case "/mas": return <More />;
     case "/deudas": return <Debts />;
+    case "/apartados": return <Earmarks />;
     case "/bienvenida": return <Welcome />;
     case "/guia": return <Guide />;
     default: return <Month />;

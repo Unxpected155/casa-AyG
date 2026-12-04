@@ -5,7 +5,7 @@ import { CdpPanel, cdpDue } from "../components/CdpPanel";
 import { EntrySheet } from "../components/EntrySheet";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
-import { amountChange, amountToInput, money, parseAmount, PLACE_KIND_LABEL, todayIso } from "../format";
+import { amountChange, amountToInput, dateLabel, money, parseAmount, PLACE_KIND_LABEL, todayIso } from "../format";
 import { useApp } from "../state";
 import type { Currency, Place, PlaceKind } from "../types";
 
@@ -83,6 +83,7 @@ export function Places() {
               <span className="row-name">
                 {place.name}
                 {showKind(place) && <span className="tag">{PLACE_KIND_LABEL[place.kind]}</span>}
+                {place.earmarkDue && <span className="tag">apartado · {dateLabel(place.earmarkDue)}</span>}
                 {cdpDue(place) && <span className="tag due">toca renovar</span>}
               </span>
               <span className={`figure${place.balance < 0 ? " negative" : ""}`}>

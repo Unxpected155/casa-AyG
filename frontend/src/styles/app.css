@@ -3112,3 +3112,75 @@ fieldset {
   border-radius: var(--radius);
   text-align: left;
 }
+
+/* --- Apartados (V35) ------------------------------------------------------------------- */
+
+/* Enlace que abre algo ahí mismo: texto de acción subrayado (como «Ver por cuenta»). */
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+/* «Ver mis apartados · 2 tocan este mes ›»: una sola línea discreta bajo el título del presupuesto. */
+.row-button.earmarks-link {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: calc(100% + 2 * var(--s3));
+  margin: 0 calc(-1 * var(--s3)) var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.row-button.earmarks-link svg {
+  margin-left: auto;
+}
+
+.earmarks .row.earmark {
+  display: grid;
+  gap: var(--s1);
+  padding-block: var(--s3);
+}
+
+.earmark .row-main {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.earmark .row-main .row-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-right: auto;
+}
+
+.earmark-meta {
+  margin: 0;
+}
+
+.earmark .row-rule {
+  display: block;
+  margin-top: 0;
+}
+
+/* Lo apartado se llena en dorado: dinero con propósito, como lo ahorrado. */
+.earmark .rule-fill {
+  display: block;
+  background: var(--highlight);
+}
+
+.earmark-note svg {
+  vertical-align: -3px;
+}

@@ -63,9 +63,12 @@ public class HouseholdService {
     public record Household(Settings settings, List<Partner> partners, UUID myDestination, UUID myPersonalSpace,
                             List<Closed> closes, String since) {}
 
-    /** Lo que pasaría al cerrar un mes. {@code rest}: lo que queda en la casa después de pagar. */
+    /**
+     * Lo que pasaría al cerrar un mes. {@code rest}: lo que queda en la casa después de pagar.
+     * {@code earmarked}: lo apartado para meses que vienen menos lo que vino de meses anteriores (V35).
+     */
     public record ClosePreview(int year, int month, BigDecimal income, BigDecimal expenses, BigDecimal saved,
-                               BigDecimal surplus,
+                               BigDecimal earmarked, BigDecimal surplus,
                                BigDecimal personalFloor, BigDecimal bonusPct, BigDecimal bonus, BigDecimal perPerson,
                                int members, BigDecimal rest, Closed closed) {}
 
@@ -279,6 +282,11 @@ public class HouseholdService {
         BigDecimal saved = jdbc.sql("SELECT COALESCE(sum(amount), 0) FROM period_savings(?, ?, ?) WHERE currency = 'CRC'")
             .params(familyId, month.atDay(1), month.plusMonths(1).atDay(1))
             .query(BigDecimal.class).single();
+        // Apartados (V35): lo apartado para meses que vienen no se reparte; lo que viene de antes sí cuenta.
+        BigDecimal earmarkedOut = jdbc.sql("SELECT earmark_moved_crc(?, ?, ?)")
+            .params(familyId, month.atDay(1), month.plusMonths(1).atDay(1)).query(BigDecimal.class).single();
+        BigDecimal earmarkedIn = jdbc.sql("SELECT COALESCE(sum(amount_crc), 0) FROM earmark_budget(?, ?)")
+            .params(familyId, month.atDay(1)).query(BigDecimal.class).single();
         Closed closed = jdbc.sql("""
                 SELECT year, month, surplus, bonus_pct, per_person FROM month_close
                  WHERE space_id = ? AND year = ? AND month = ?""")
@@ -292,18 +300,20 @@ public class HouseholdService {
         }
         int members = jdbc.sql("SELECT count(*) FROM space_member WHERE space_id = ?").param(familyId)
             .query(Integer.class).single();
-        return calculate(month, flow.income(), flow.expenses(), saved, s.personalFloor(), pct, members, closed);
+        return calculate(month, flow.income(), flow.expenses(), saved, earmarkedOut.subtract(earmarkedIn),
+            s.personalFloor(), pct, members, closed);
     }
 
     /** El cálculo, sin BD: bono = % de lo que sobró (a colones enteros), igual para cada miembro. */
     static ClosePreview calculate(YearMonth month, BigDecimal income, BigDecimal expenses, BigDecimal saved,
-                                  BigDecimal floor, BigDecimal pct, int members, Closed closed) {
-        BigDecimal surplus = income.subtract(expenses).subtract(saved);
+                                  BigDecimal earmarked, BigDecimal floor, BigDecimal pct, int members, Closed closed) {
+        BigDecimal surplus = income.subtract(expenses).subtract(saved).subtract(earmarked);
         BigDecimal bonus = surplus.signum() > 0
             ? surplus.multiply(pct).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP) : BigDecimal.ZERO;
         BigDecimal perPerson = floor.add(bonus).setScale(2, RoundingMode.HALF_UP);
         BigDecimal rest = surplus.subtract(perPerson.multiply(BigDecimal.valueOf(members))).max(BigDecimal.ZERO);
-        return new ClosePreview(month.getYear(), month.getMonthValue(), income, expenses, saved, surplus, floor, pct,
+        return new ClosePreview(month.getYear(), month.getMonthValue(), income, expenses, saved, earmarked, surplus,
+            floor, pct,
             bonus, perPerson, members, rest, closed);
     }
 

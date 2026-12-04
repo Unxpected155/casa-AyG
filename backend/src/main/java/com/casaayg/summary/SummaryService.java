@@ -36,13 +36,15 @@ public class SummaryService {
 
     public record CategoryLine(UUID categoryId, String name, CategoryGroup group, BigDecimal plannedCrc,
                                BigDecimal plannedUsd, BigDecimal spentCrc, BigDecimal spentUsd,
-                               BigDecimal spentTotalUsd, BigDecimal remainingCrc, String status) {}
+                               BigDecimal spentTotalUsd, BigDecimal remainingCrc, String status,
+                               BigDecimal earmarkedCrc) {}
 
     public record Totals(BigDecimal crc, BigDecimal usd, BigDecimal totalUsd) {}
 
     public record Summary(YearMonth month, BigDecimal usdSellRate, boolean missingRates, List<CategoryLine> categories,
                           Map<CategoryGroup, Totals> byGroup, Totals income, Totals expenses,
-                          Map<CategoryGroup, BigDecimal> percentOfIncome, Totals saved) {}
+                          Map<CategoryGroup, BigDecimal> percentOfIncome, Totals saved,
+                          BigDecimal earmarkedOutCrc, BigDecimal earmarkedInCrc) {}
 
     @Transactional(readOnly = true)
     public Summary month(UUID spaceId, YearMonth month) {
@@ -77,7 +79,10 @@ public class SummaryService {
                 )
                 SELECT c.id, c.name, c.category_group,
                        -- Los pagos fijos son el piso del presupuesto de su categoría (V34).
-                       greatest(coalesce(bl.planned_amount, 0), coalesce(f.amount_crc, 0)) AS planned_crc,
+                       -- Más lo apartado para este mes (V35): se suma, no es «el mayor».
+                       greatest(coalesce(bl.planned_amount, 0), coalesce(f.amount_crc, 0))
+                         + coalesce(e.amount_crc, 0) AS planned_crc,
+                       coalesce(e.amount_crc, 0) AS earmarked_crc,
                        coalesce(sum(tx.amount) FILTER (WHERE tx.currency = 'CRC'), 0) AS spent_crc,
                        coalesce(sum(tx.amount) FILTER (WHERE tx.currency = 'USD'), 0) AS spent_usd,
                        coalesce(sum(tx.amount_usd), 0) AS spent_total_usd,
@@ -86,12 +91,13 @@ public class SummaryService {
                   LEFT JOIN budget b ON b.space_id = c.space_id AND b.year = ? AND b.month = ?
                   LEFT JOIN budget_line bl ON bl.budget_id = b.id AND bl.category_id = c.id
                   LEFT JOIN fixed_budget_floor(?, ?) f ON f.category_id = c.id
+                  LEFT JOIN earmark_budget(?, ?) e ON e.category_id = c.id
                   LEFT JOIN tx ON tx.category_id = c.id
                  WHERE c.space_id = ?
-                 GROUP BY c.id, c.name, c.category_group, bl.planned_amount, f.amount_crc
+                 GROUP BY c.id, c.name, c.category_group, bl.planned_amount, f.amount_crc, e.amount_crc
                  ORDER BY c.category_group, lower(c.name)""")
             .params(spaceId, month.atDay(1), month.plusMonths(1).atDay(1), month.getYear(), month.getMonthValue(),
-                spaceId, month.atDay(1), spaceId)
+                spaceId, month.atDay(1), spaceId, month.atDay(1), spaceId)
             .query(rs -> {
                 BigDecimal planned = rs.getBigDecimal("planned_crc");
                 BigDecimal plannedUsd = rate == null ? null : planned.divide(rate, 2, RoundingMode.HALF_UP);
@@ -114,7 +120,8 @@ public class SummaryService {
                 BigDecimal remaining = planned.signum() == 0 ? null : planned.subtract(spentAsCrc);
                 lines.add(new CategoryLine(rs.getObject("id", UUID.class), rs.getString("name"),
                     CategoryGroup.valueOf(rs.getString("category_group")), planned, plannedUsd,
-                    spentCrc, spentUsd, lineUsd, remaining, status(planned, spentAsCrc)));
+                    spentCrc, spentUsd, lineUsd, remaining, status(planned, spentAsCrc),
+                    rs.getBigDecimal("earmarked_crc")));
             });
 
         Map<CategoryGroup, Totals> byGroup = new EnumMap<>(CategoryGroup.class);
@@ -140,7 +147,12 @@ public class SummaryService {
                 percent.put(group, amount.multiply(HUNDRED).divide(income.totalUsd(), 1, RoundingMode.HALF_UP));
             }
         }
-        return new Summary(month, rate, missing[0], lines, byGroup, income, expenses, percent, saved);
+        // Apartados (V35): lo que se apartó este mes para meses que vienen y lo que viene de antes.
+        BigDecimal earmarkedOut = jdbc.sql("SELECT earmark_moved_crc(?, ?, ?)")
+            .params(spaceId, month.atDay(1), month.plusMonths(1).atDay(1)).query(BigDecimal.class).single();
+        BigDecimal earmarkedIn = lines.stream().map(CategoryLine::earmarkedCrc).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new Summary(month, rate, missing[0], lines, byGroup, income, expenses, percent, saved, earmarkedOut,
+            earmarkedIn);
     }
 
     private static Totals sum(List<CategoryLine> lines) {

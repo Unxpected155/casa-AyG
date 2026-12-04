@@ -68,10 +68,11 @@ public class HealthService {
     /**
      * Ahorrado / Disponible / Te sobra, en colones. {@code pending}: lo que todavía falta pagar
      * este mes (presupuesto, pagos fijos y cuotas, sin contar dos veces lo mismo).
+     * {@code earmarked}: lo que tienen los apartados de meses que vienen (también se resta de lo que sobra).
      * {@code missingRate}: hay dólares pero no hay tipo de cambio, y no se sumaron.
      */
-    public record MoneyParts(BigDecimal saved, BigDecimal available, BigDecimal pending, BigDecimal leftover,
-                             boolean missingRate) {}
+    public record MoneyParts(BigDecimal saved, BigDecimal available, BigDecimal pending, BigDecimal earmarked,
+                             BigDecimal leftover, boolean missingRate) {}
 
     /** Tasa de ahorro del mes en curso y el promedio de los meses cerrados con ingresos. */
     public record SavingsRate(Integer month, BigDecimal savedMonth, BigDecimal incomeMonth, Integer average,
@@ -177,8 +178,11 @@ public class HealthService {
         for (UUID c : categories) {
             pending = pending.add(budgetLeft.getOrDefault(c, BigDecimal.ZERO).max(committed.getOrDefault(c, BigDecimal.ZERO)));
         }
-        return new MoneyParts(round(saved), round(available), round(pending), round(available.subtract(pending)),
-            missing[0]);
+        // Lo que ya está en apartados de meses que vienen (V35): sigue disponible, pero no sobra.
+        BigDecimal earmarked = jdbc.sql("SELECT earmark_reserved_crc(?, ?)")
+            .params(spaceId, LocalDate.now(COSTA_RICA)).query(BigDecimal.class).single();
+        return new MoneyParts(round(saved), round(available), round(pending), round(earmarked),
+            round(available.subtract(pending).subtract(earmarked)), missing[0]);
     }
 
     /** Lo que falta de la cuota de este mes (0 si ya se abonó o no hay cuota). */

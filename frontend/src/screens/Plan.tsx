@@ -5,8 +5,9 @@ import { api, messageOf } from "../api";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { amountChange, amountToInput, GROUP_LABEL, money, monthLabel, parseAmount, shiftMonth } from "../format";
+import { navigate } from "../router";
 import { useApp } from "../state";
-import { GROUPS, type BudgetLine, type Category, type Group } from "../types";
+import { GROUPS, type BudgetLine, type Category, type Earmarks, type Group } from "../types";
 
 /** Presupuesto del mes (en colones) y las categorías del espacio, en una sola página. */
 export function Plan() {
@@ -14,6 +15,9 @@ export function Plan() {
   const [planned, setPlanned] = useState<Record<string, string>>({});
   // Lo que suman los pagos fijos de cada categoría: el piso de su presupuesto.
   const [fixed, setFixed] = useState<Record<string, number>>({});
+  // Lo apartado para cada categoría este mes (se suma a lo escrito) y los apartados activos.
+  const [earmarked, setEarmarked] = useState<Record<string, number>>({});
+  const [earmarks, setEarmarks] = useState<Earmarks | null>(null);
   // Lo traído de lo personal se suma cuando el presupuesto (y las categorías nuevas) recargan.
   const imported = useRef<Record<string, number> | null>(null);
   const personal = spaces.find((s) => s.kind === "PERSONAL" && !s.archived);
@@ -48,6 +52,20 @@ export function Plan() {
     };
   }, [space, month.year, month.month, version]);
 
+  useEffect(() => {
+    if (!space) return;
+    let cancelled = false;
+    api.get<{ categoryId: string; amountCrc: number }[]>(`/api/spaces/${space.id}/budgets/${month.year}/${month.month}/earmarked`)
+      .then((rows) => !cancelled && setEarmarked(Object.fromEntries(rows.map((r) => [r.categoryId, Number(r.amountCrc)]))))
+      .catch(() => !cancelled && setEarmarked({}));
+    api.get<Earmarks>(`/api/spaces/${space.id}/earmarks`)
+      .then((e) => !cancelled && setEarmarks(e))
+      .catch(() => !cancelled && setEarmarks(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [space, month.year, month.month, version]);
+
   // El aviso se limpia al cambiar de espacio o de mes; no con la recarga que sigue a guardar.
   useEffect(() => setStatus(null), [space?.id, month.year, month.month]);
 
@@ -55,8 +73,17 @@ export function Plan() {
 
   const typed = (id: string) => Number(parseAmount(planned[id] ?? "") ?? 0);
   // Lo que cuenta: lo escrito o lo que suman los pagos fijos, lo que sea mayor.
-  const total = [...new Set([...Object.keys(planned), ...Object.keys(fixed)])]
-    .reduce((sum, id) => sum + Math.max(typed(id), fixed[id] ?? 0), 0);
+  // Más lo apartado para este mes: se suma, no es «el mayor».
+  const total = [...new Set([...Object.keys(planned), ...Object.keys(fixed), ...Object.keys(earmarked)])]
+    .reduce((sum, id) => sum + Math.max(typed(id), fixed[id] ?? 0) + (earmarked[id] ?? 0), 0);
+  const now = new Date();
+  const future = month.year * 12 + month.month > now.getFullYear() * 12 + now.getMonth() + 1;
+  const monthKey = `${month.year}-${String(month.month).padStart(2, "0")}`;
+  // El apartado activo de una categoría para el mes que se ve, si hay.
+  const earmarkFor = (categoryId: string) =>
+    earmarks?.items.find((e) => e.categoryId === categoryId && e.dueDate.startsWith(monthKey));
+  const apartar = (categoryId: string) =>
+    navigate("/apartados", false, { earmark: { categoryId, dueDate: `${monthKey}-01` } });
 
   const save = async () => {
     const lines: BudgetLine[] = [];
@@ -151,6 +178,15 @@ export function Plan() {
           <h2 id="plan-title" className="section-title">Presupuesto</h2>
           <span className="figure muted">{money(total, "CRC")} planeados</span>
         </div>
+        <button type="button" className="row-button earmarks-link" onClick={() => navigate("/apartados")}>
+          <span>Ver mis apartados</span>
+          {earmarks && earmarks.dueThisMonth > 0 && (
+            <span className="muted small">
+              · {earmarks.dueThisMonth === 1 ? "1 toca este mes" : `${earmarks.dueThisMonth} tocan este mes`}
+            </span>
+          )}
+          <Icon name="right" size={18} />
+        </button>
         <p className="hint">
           Cuánto planean gastar o ahorrar este mes en cada categoría, en colones. Los pagos fijos ya cuentan:
           una categoría nunca tiene menos de lo que suman sus pagos fijos.
@@ -185,6 +221,9 @@ export function Plan() {
                     />
                   </span>
                   <FixedHint id={`pf-${c.id}`} fixed={fixed[c.id] ?? 0} typed={typed(c.id)} />
+                  <EarmarkHint earmarked={earmarked[c.id] ?? 0} base={Math.max(typed(c.id), fixed[c.id] ?? 0)}
+                               existing={earmarkFor(c.id)} future={future && !readOnly}
+                               onApartar={() => apartar(c.id)} />
                 </li>
               ))}
             </ul>
@@ -211,6 +250,38 @@ export function Plan() {
 
       <Categories categories={categories} readOnly={readOnly} spaceId={space.id} onChange={touch} />
     </Shell>
+  );
+}
+
+/**
+ * Bajo una categoría: lo apartado para este mes (que se suma a lo escrito) o, en un mes que viene,
+ * lo que ya tiene su apartado o el botón para empezar uno.
+ */
+function EarmarkHint({ earmarked, base, existing, future, onApartar }: {
+  earmarked: number; base: number; existing: { placeName: string; balance: number; currency: "CRC" | "USD" } | undefined;
+  future: boolean; onApartar: () => void;
+}) {
+  if (earmarked > 0) {
+    return (
+      <span className="hint small plan-fixed">
+        Más <span className="figure">{money(earmarked, "CRC")}</span> apartado: cuenta{" "}
+        <span className="figure">{money(base + earmarked, "CRC")}</span>.
+      </span>
+    );
+  }
+  if (!future) return null;
+  if (existing) {
+    return (
+      <span className="hint small plan-fixed">
+        Ya tienes <span className="figure">{money(existing.balance, existing.currency)}</span> en «{existing.placeName}».{" "}
+        <button type="button" className="link-button" onClick={() => navigate("/apartados")}>Apartar más</button>
+      </span>
+    );
+  }
+  return (
+    <span className="hint small plan-fixed">
+      <button type="button" className="link-button" onClick={onApartar}>Apartar desde ya</button>
+    </span>
   );
 }
 

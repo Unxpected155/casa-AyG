@@ -54,6 +54,18 @@ public class BudgetService {
             .list();
     }
 
+    /** Lo apartado para cada categoría ese mes (V35): se suma a su presupuesto. */
+    public record Earmarked(UUID categoryId, BigDecimal amountCrc) {}
+
+    @Transactional(readOnly = true)
+    public List<Earmarked> earmarked(UUID spaceId, int year, int month) {
+        spaces.requireMember(spaceId);
+        return jdbc.sql("SELECT category_id, amount_crc FROM earmark_budget(?, ?)")
+            .params(spaceId, java.time.LocalDate.of(year, month, 1))
+            .query((rs, n) -> new Earmarked(rs.getObject(1, UUID.class), rs.getBigDecimal(2)))
+            .list();
+    }
+
     /** Reemplaza las líneas del mes por las recibidas. */
     @Transactional
     public List<Line> replace(UUID spaceId, int year, int month, List<Line> lines) {

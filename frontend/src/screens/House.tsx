@@ -327,6 +327,12 @@ function CloseMonth({ familyId, house, homePlaces, onDone, onError }: PartProps 
             {preview.saved !== 0 && (
               <div><dt>Se ahorró</dt><dd className="figure">{money(preview.saved, "CRC")}</dd></div>
             )}
+            {preview.earmarked > 0 && (
+              <div><dt>Apartado para meses que vienen</dt><dd className="figure">{money(preview.earmarked, "CRC")}</dd></div>
+            )}
+            {preview.earmarked < 0 && (
+              <div><dt>Vino de apartados</dt><dd className="figure">{money(-preview.earmarked, "CRC")}</dd></div>
+            )}
             <div><dt>Sobró</dt><dd className={`figure${preview.surplus < 0 ? " negative" : ""}`}>{money(preview.surplus, "CRC")}</dd></div>
           </dl>
 

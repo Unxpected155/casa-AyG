@@ -52,7 +52,7 @@ public class PlaceService {
 
     public record PlaceView(UUID id, String name, Kind kind, Money.Currency currency, BigDecimal openingBalance,
                             LocalDate openingDate, UUID parentId, boolean archived, BigDecimal balance, Cdp cdp,
-                            String goalName, boolean savings) {}
+                            String goalName, boolean savings, LocalDate earmarkDue) {}
 
     /** Datos de un CDP (null en los demás lugares; sus campos quedan null hasta configurarlo). */
     public record Cdp(BigDecimal rate, Integer termDays, Integer dayBasis, BigDecimal taxPct, LocalDate maturesOn,
@@ -74,7 +74,9 @@ public class PlaceService {
                place_balance(p.id, current_date) AS balance,
                -- La meta para la que está apartado (si alguna): ese dinero no está "disponible".
                (SELECT g.name FROM goal_place gp JOIN goal g ON g.id = gp.goal_id AND g.space_id = gp.space_id
-                 WHERE gp.place_id = p.id AND g.status IN ('ACTIVA', 'PAUSADA')) AS goal_name
+                 WHERE gp.place_id = p.id AND g.status IN ('ACTIVA', 'PAUSADA')) AS goal_name,
+               -- La fecha de su apartado activo, si es un apartado (V35).
+               (SELECT e.due_date FROM earmark e WHERE e.place_id = p.id AND e.status = 'ACTIVO') AS earmark_due
           FROM place p""";
 
     @Transactional(readOnly = true)
@@ -237,7 +239,7 @@ public class PlaceService {
             Money.Currency.valueOf(rs.getString("currency")), rs.getBigDecimal("opening_balance"),
             rs.getObject("opening_date", LocalDate.class), rs.getObject("parent_id", UUID.class),
             rs.getBoolean("archived"), rs.getBigDecimal("balance"), cdp, rs.getString("goal_name"),
-            rs.getBoolean("savings"));
+            rs.getBoolean("savings"), rs.getObject("earmark_due", LocalDate.class));
     }
 
     private static TransferView mapTransfer(ResultSet rs, int n) throws SQLException {
