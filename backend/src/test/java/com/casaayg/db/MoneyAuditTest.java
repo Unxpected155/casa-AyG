@@ -287,13 +287,21 @@ class MoneyAuditTest extends WebTestSupport {
             st.execute("SET search_path = casaayg");
             // Corregido solo en la casa: no se sabe cuál lado es el bueno, no se une.
             st.execute("UPDATE transaction SET contribution_id = NULL WHERE contribution_id IS NOT NULL");
-            st.execute("UPDATE transaction SET amount = 40000 WHERE id = '" + home + "'");
+            setAmount(su, home, "40000");
             st.execute(join);
             assertThat(onlyTx(a, f).get("contributionId")).isNull();
-            st.execute("UPDATE transaction SET amount = 50000 WHERE id = '" + home + "'");
+            setAmount(su, home, "50000");
             st.execute(join);
         }
         assertThat(onlyTx(a, f).get("contributionId")).isNotNull().isEqualTo(onlyTx(a, s).get("contributionId"));
+    }
+
+    static void setAmount(Connection su, UUID id, String amount) throws Exception {
+        try (var ps = su.prepareStatement("UPDATE transaction SET amount = ? WHERE id = ?")) {
+            ps.setBigDecimal(1, new BigDecimal(amount));
+            ps.setObject(2, id);
+            ps.executeUpdate();
+        }
     }
 
     Map<String, Object> onlyTx(TestData.AppUser u, UUID x) throws Exception {
