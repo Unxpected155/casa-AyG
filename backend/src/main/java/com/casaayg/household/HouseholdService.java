@@ -143,13 +143,16 @@ public class HouseholdService {
         if (money.amount().signum() <= 0) {
             throw new IllegalArgumentException("monto en cero");
         }
+        places.requireCountsInBoth(fromPlace, toPlace, date);
         String name = myName();
-        transactions.create(personal, new TransactionData(
+        UUID mine = transactions.create(personal, new TransactionData(
             transactions.ensureCategory(personal, "Aporte al hogar", "NECESIDAD"), date,
-            new Description("Aporte al hogar"), money, null, fromPlace));
-        transactions.create(familyId, new TransactionData(
+            new Description("Aporte al hogar"), money, null, fromPlace)).id();
+        UUID home = transactions.create(familyId, new TransactionData(
             transactions.ensureCategory(familyId, "Aportes", "INGRESO"), date,
-            new Description("Aporte de " + name), money, null, toPlace));
+            new Description("Aporte de " + name), money, null, toPlace)).id();
+        // Los dos lados quedan unidos (V36): se corrigen y se borran juntos.
+        transactions.joinContribution(mine, home);
     }
 
     /**
@@ -277,7 +280,7 @@ public class HouseholdService {
                  WHERE t.space_id = ? AND t.currency = 'CRC' AND t.budget_month >= ? AND t.budget_month < ?""")
             .params(familyId, month.atDay(1), month.plusMonths(1).atDay(1))
             .query((rs, n) -> new Flow(rs.getBigDecimal(1), rs.getBigDecimal(2))).single();
-        // Lo que se movió a un CDP o a una meta de la casa: lo ahorrado sale ANTES de calcular lo
+        // Lo que se movió (o entró directo) a un ahorro de la casa: lo ahorrado sale ANTES de calcular lo
         // que sobra (el bono es un % de lo que queda después de gastos y ahorros).
         BigDecimal saved = jdbc.sql("SELECT COALESCE(sum(amount), 0) FROM period_savings(?, ?, ?) WHERE currency = 'CRC'")
             .params(familyId, month.atDay(1), month.plusMonths(1).atDay(1))
@@ -285,7 +288,7 @@ public class HouseholdService {
         // Apartados (V35): lo apartado para meses que vienen no se reparte; lo que viene de antes sí cuenta.
         BigDecimal earmarkedOut = jdbc.sql("SELECT earmark_moved_crc(?, ?, ?)")
             .params(familyId, month.atDay(1), month.plusMonths(1).atDay(1)).query(BigDecimal.class).single();
-        BigDecimal earmarkedIn = jdbc.sql("SELECT COALESCE(sum(amount_crc), 0) FROM earmark_budget(?, ?)")
+        BigDecimal earmarkedIn = jdbc.sql("SELECT earmark_carried_crc(?, ?)")
             .params(familyId, month.atDay(1)).query(BigDecimal.class).single();
         Closed closed = jdbc.sql("""
                 SELECT year, month, surplus, bonus_pct, per_person FROM month_close

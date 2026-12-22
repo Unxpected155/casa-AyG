@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -95,7 +96,7 @@ public class TransactionService {
                                   String source, UUID createdBy, boolean beforeMerge, UUID placeId,
                                   BigDecimal grossAmount, UUID titheOf, UUID titheId, UUID recurringId,
                                   boolean fromClose, UUID debtId, boolean titheOwed,
-                                  boolean nextMonth, LocalDate budgetMonth) {}
+                                  boolean nextMonth, LocalDate budgetMonth, UUID contributionId) {}
 
     /**
      * Lo que se sugiere al anotar: la categoría que se usó antes con esa descripción, el último
@@ -125,7 +126,7 @@ public class TransactionService {
         created_by, origin_space_id IS NOT NULL AS before_merge, place_id, gross_amount, tithe_of,
         (SELECT d.id FROM transaction d WHERE d.tithe_of = transaction.id) AS tithe_id, recurring_id,
         EXISTS (SELECT 1 FROM month_close_item i WHERE i.tx_id = transaction.id) AS from_close, debt_id,
-        tithe_owed, next_month, budget_month""";
+        tithe_owed, next_month, budget_month, contribution_id""";
 
     @Transactional(readOnly = true)
     public Page list(UUID spaceId, YearMonth month, int page, int size) {
@@ -261,6 +262,7 @@ public class TransactionService {
                 data.nextMonth()), income, id);
         }
         requirePlaceChosen(data);
+        updateOtherSide(spaceId, id, data, income);
         int rows = jdbc.sql("""
                 UPDATE transaction SET category_id = ?, tx_date = ?, description = ?, amount = ?, currency = ?,
                                        payment_method = ?, place_id = ?, gross_amount = ?, tithe_owed = ?,
@@ -295,9 +297,15 @@ public class TransactionService {
     public void delete(UUID spaceId, UUID id) {
         spaces.requireWritable(spaceId);
         requireNotFromClose(id);
+        Optional<OtherSide> other = otherSide(spaceId, id);
         if (jdbc.sql("DELETE FROM transaction WHERE id = ? AND space_id = ?").params(id, spaceId).update() == 0) {
             throw new NotFoundException();
         }
+        other.ifPresent(o -> {
+            if (jdbc.sql("DELETE FROM transaction WHERE id = ?").param(o.id()).update() == 0) {
+                throw new ConflictException("No se pudo borrar el otro lado de este aporte.");
+            }
+        });
         changes.tellOwners(spaceId);
     }
 
@@ -351,6 +359,64 @@ public class TransactionService {
             throw new IllegalArgumentException("un abono es un gasto, sin pago fijo");
         }
         debts.requirePayable(spaceId, data.debtId(), data.money(), replacing);
+    }
+
+    // --- Aportes a la casa (V36) ---------------------------------------------------------------
+
+    /** Une los dos lados de un aporte: el gasto en lo personal y el ingreso en la casa. */
+    @Transactional
+    public void joinContribution(UUID mine, UUID home) {
+        jdbc.sql("UPDATE transaction SET contribution_id = ? WHERE id IN (?, ?)")
+            .params(UUID.randomUUID(), mine, home).update();
+    }
+
+    private record OtherSide(UUID id, UUID placeId, Money.Currency currency, boolean income) {}
+
+    /**
+     * El otro lado de un aporte (vacío si no es un aporte). Solo quien aportó lo cambia o lo borra:
+     * uno de los lados está en su espacio personal, que la otra persona no ve ni toca.
+     */
+    private Optional<OtherSide> otherSide(UUID spaceId, UUID id) {
+        TransactionView tx = find(spaceId, id);
+        if (tx.contributionId() == null) {
+            return Optional.empty();
+        }
+        if (!tx.createdBy().equals(CurrentUser.require())) {
+            throw new ConflictException("Este aporte también está en el dinero personal de quien lo hizo: solo esa"
+                + " persona lo puede cambiar o borrar.");
+        }
+        return jdbc.sql("""
+                SELECT t.id, t.place_id, t.currency, c.category_group = 'INGRESO' AS income
+                  FROM transaction t JOIN category c ON c.id = t.category_id
+                 WHERE t.contribution_id = ? AND t.id <> ?""")
+            .params(tx.contributionId(), id)
+            .query((rs, n) -> new OtherSide(rs.getObject("id", UUID.class), rs.getObject("place_id", UUID.class),
+                Money.Currency.valueOf(rs.getString("currency").strip()), rs.getBoolean("income")))
+            .optional();
+    }
+
+    /** Corregir un lado de un aporte corrige el otro: monto, fecha y mes de presupuesto. */
+    private void updateOtherSide(UUID spaceId, UUID id, TransactionData data, boolean income) {
+        otherSide(spaceId, id).ifPresent(o -> {
+            if (income == o.income()) {
+                throw new ConflictException("Un aporte es un gasto en lo tuyo y un ingreso en La casa: no cambia de tipo.");
+            }
+            if (data.money().currency() != o.currency()) {
+                throw new ConflictException("El aporte va entre cuentas de la misma moneda.");
+            }
+            if (data.money().amount().signum() <= 0) {
+                throw new ConflictException("El aporte tiene que ser mayor que cero. Si no lo hiciste, bórralo.");
+            }
+            if (o.placeId() != null) {
+                places.requireCountsInBoth(data.placeId(), o.placeId(), data.date());
+            }
+            int rows = jdbc.sql("""
+                    UPDATE transaction SET amount = ?, tx_date = ?, next_month = ?, updated_at = now() WHERE id = ?""")
+                .params(data.money().amount(), data.date(), data.nextMonth(), o.id()).update();
+            if (rows == 0) {
+                throw new ConflictException("No se pudo corregir el otro lado de este aporte.");
+            }
+        });
     }
 
     /** Lo que creó el cierre del mes no se toca a mano: se deshace reabriendo el mes (V13). */
@@ -452,6 +518,6 @@ public class TransactionService {
             rs.getObject("place_id", UUID.class), rs.getBigDecimal("gross_amount"), rs.getObject("tithe_of", UUID.class),
             rs.getObject("tithe_id", UUID.class), rs.getObject("recurring_id", UUID.class), rs.getBoolean("from_close"),
             rs.getObject("debt_id", UUID.class), rs.getBoolean("tithe_owed"), rs.getBoolean("next_month"),
-            rs.getObject("budget_month", LocalDate.class));
+            rs.getObject("budget_month", LocalDate.class), rs.getObject("contribution_id", UUID.class));
     }
 }

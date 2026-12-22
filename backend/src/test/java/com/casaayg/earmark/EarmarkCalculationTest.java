@@ -84,6 +84,6 @@ class EarmarkCalculationTest {
     private static Row row(boolean strict, LocalDate due, String target, String balance, String added) {
         return new Row(UUID.randomUUID(), UUID.randomUUID(), "Sobre", UUID.randomUUID(), Money.Currency.CRC,
             new BigDecimal(balance), UUID.randomUUID(), "Súper", due, target == null ? null : new BigDecimal(target),
-            strict, null, null, null, new BigDecimal(added));
+            strict, null, null, null, new BigDecimal(added), BigDecimal.ZERO);
     }
 }

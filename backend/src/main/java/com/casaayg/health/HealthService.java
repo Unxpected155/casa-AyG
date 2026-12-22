@@ -67,7 +67,8 @@ public class HealthService {
 
     /**
      * Ahorrado / Disponible / Te sobra, en colones. {@code pending}: lo que todavía falta pagar
-     * este mes (presupuesto, pagos fijos y cuotas, sin contar dos veces lo mismo).
+     * este mes (presupuesto, pagos fijos y cuotas, sin contar dos veces lo mismo) y lo ya anotado
+     * con fecha futura de este mes, que todavía no salió de la cuenta.
      * {@code earmarked}: lo que tienen los apartados de meses que vienen (también se resta de lo que sobra).
      * {@code missingRate}: hay dólares pero no hay tipo de cambio, y no se sumaron.
      */
@@ -178,6 +179,26 @@ public class HealthService {
         for (UUID c : categories) {
             pending = pending.add(budgetLeft.getOrDefault(c, BigDecimal.ZERO).max(committed.getOrDefault(c, BigDecimal.ZERO)));
         }
+        // Lo anotado con fecha futura de este mes todavía no salió de la cuenta, pero ya no está en lo
+        // que falta del presupuesto: sigue reservado hasta ese día. Lo mismo con lo que se moverá a un
+        // ahorro. current_date es el mismo «hoy» del saldo de las cuentas: nada cuenta dos veces.
+        LocalDate monthEnd = month.plusMonths(1).atDay(1);
+        pending = pending.add(jdbc.sql("""
+                SELECT p.currency, t.amount
+                  FROM transaction t
+                  JOIN category c ON c.id = t.category_id AND c.category_group <> 'INGRESO'
+                  JOIN place p ON p.id = t.place_id AND p.space_id = t.space_id AND NOT p.savings AND NOT p.archived
+                 WHERE t.space_id = ? AND t.tx_date > current_date AND t.tx_date < ?
+                UNION ALL
+                SELECT p.currency, x.amount
+                  FROM transfer x
+                  JOIN place p ON p.id = x.from_place AND p.space_id = x.space_id AND NOT p.savings AND NOT p.archived
+                  JOIN place d ON d.id = x.to_place AND d.space_id = x.space_id AND d.savings
+                 WHERE x.space_id = ? AND x.tx_date > current_date AND x.tx_date < ?""")
+            .params(spaceId, monthEnd, spaceId, monthEnd)
+            .query((rs, n) -> toCrc(rs.getBigDecimal("amount"),
+                Money.Currency.valueOf(rs.getString("currency").strip()), rate, missing))
+            .list().stream().reduce(BigDecimal.ZERO, BigDecimal::add));
         // Lo que ya está en apartados de meses que vienen (V35): sigue disponible, pero no sobra.
         BigDecimal earmarked = jdbc.sql("SELECT earmark_reserved_crc(?, ?)")
             .params(spaceId, LocalDate.now(COSTA_RICA)).query(BigDecimal.class).single();
