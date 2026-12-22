@@ -53,7 +53,7 @@ public class SummaryService {
             .query(BigDecimal.class).optional().orElse(null);
 
         boolean[] missing = {false};
-        // Lo ahorrado: dinero movido a un CDP o a la cuenta de una meta (V18). No es un gasto.
+        // Lo ahorrado: lo movido a un lugar de ahorro y lo que entró directo a uno (V36). No es un gasto.
         BigDecimal[] moved = {BigDecimal.ZERO, BigDecimal.ZERO};
         jdbc.sql("SELECT currency, amount FROM period_savings(?, ?, ?)")
             .params(spaceId, month.atDay(1), month.plusMonths(1).atDay(1))
@@ -150,7 +150,9 @@ public class SummaryService {
         // Apartados (V35): lo que se apartó este mes para meses que vienen y lo que viene de antes.
         BigDecimal earmarkedOut = jdbc.sql("SELECT earmark_moved_crc(?, ?, ?)")
             .params(spaceId, month.atDay(1), month.plusMonths(1).atDay(1)).query(BigDecimal.class).single();
-        BigDecimal earmarkedIn = lines.stream().map(CategoryLine::earmarkedCrc).reduce(BigDecimal.ZERO, BigDecimal::add);
+        // Solo lo de meses anteriores (V36): lo apartado este mismo mes ya está en lo que entró.
+        BigDecimal earmarkedIn = jdbc.sql("SELECT earmark_carried_crc(?, ?)")
+            .params(spaceId, month.atDay(1)).query(BigDecimal.class).single();
         return new Summary(month, rate, missing[0], lines, byGroup, income, expenses, percent, saved, earmarkedOut,
             earmarkedIn);
     }

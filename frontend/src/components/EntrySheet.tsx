@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { api, isNetworkError, messageOf } from "../api";
-import { amountChange, amountToInput, followingMonthName, GROUP_LABEL, inLastWeekOfMonth, money, monthNameOf, parseAmount, todayIso } from "../format";
+import { amountChange, amountToInput, dateLabel, followingMonthName, GROUP_LABEL, inLastWeekOfMonth, money, monthNameOf, parseAmount, todayIso } from "../format";
 import { gsap, useGSAP, whenMotionAllowed } from "../motion";
 import { navigate } from "../router";
 import { useApp } from "../state";
@@ -47,7 +47,8 @@ export interface EntrySheetProps {
  * porque la app sugiere la categoría a partir de lo que escribes.
  */
 export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom, preset, onClose }: EntrySheetProps) {
-  const { space, categories, places, touch, memberName } = useApp();
+  const { session, space, categories, places, touch, memberName } = useApp();
+  const myId = session.kind === "ready" ? session.me.id : null;
   const undo = useUndo();
   const sheet = useRef<HTMLDialogElement>(null);
   const amountInput = useRef<HTMLInputElement>(null);
@@ -174,6 +175,11 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
     [places, placeId]);
   const place = places.find((p) => p.id === placeId) ?? null;
   const fromPlace = places.find((p) => p.id === from) ?? null;
+  // Lo anotado antes de la fecha del saldo inicial no cambia el saldo de la cuenta: se avisa.
+  const beforeOpening = (kind === "mover" ? [fromPlace, places.find((p) => p.id === to) ?? null] : [place])
+    .find((p) => p && date && date < p.openingDate) ?? null;
+  // Un aporte de la otra persona: su otro lado está en su espacio personal.
+  const othersContribution = Boolean(editing?.contributionId && editing.createdBy !== myId);
 
   const options = useMemo(() => {
     const groups: Group[] = kind === "ingreso" ? ["INGRESO"] : ["NECESIDAD", "DESEO", "AHORRO"];
@@ -473,6 +479,19 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
               </button>
             </div>
           </div>
+        ) : editing && othersContribution ? (
+          <div className="transfer-view">
+            <p className="overview-line">
+              <strong className="figure">{money(editing.amount, editing.currency)}</strong> · {editing.description}
+            </p>
+            <p className="hint">
+              Este aporte también está en el dinero personal de quien lo hizo, así que solo esa persona lo puede cambiar o
+              borrar.
+            </p>
+            <div className="sheet-actions">
+              <button type="button" className="button primary" onClick={onClose}>Listo</button>
+            </div>
+          </div>
         ) : editingTransfer ? (
           <div className="transfer-view">
             <p className="overview-line">
@@ -499,8 +518,14 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
           </div>
         ) : (
           <form onSubmit={submit} noValidate>
-            {/* Un abono siempre es un gasto: sin pestañas. */}
-            {!preset?.debtId && (
+            {editing?.contributionId && (
+              <p className="notice">
+                Es un aporte a La casa: si cambias el monto, la fecha o el mes, cambia en lo tuyo y en La casa. Si lo borras, se
+                borra en los dos.
+              </p>
+            )}
+            {/* Un abono siempre es un gasto y un aporte no cambia de tipo: sin pestañas. */}
+            {!preset?.debtId && !editing?.contributionId && (
               <div className="segmented" role="group" aria-label="Tipo">
                 <button type="button" aria-pressed={kind === "gasto"} onClick={() => chooseKind("gasto")}>Gasto</button>
                 <button type="button" aria-pressed={kind === "ingreso"} onClick={() => chooseKind("ingreso")}>Ingreso</button>
@@ -712,6 +737,13 @@ export function EntrySheet({ editing, editingTransfer, initialKind, initialFrom,
                 <input type="date" value={date} min="2000-01-01" onChange={(e) => setDate(e.target.value)} />
               </label>
             </div>
+            {beforeOpening && (
+              <p className="hint">
+                «{beforeOpening.name}» empieza el {dateLabel(beforeOpening.openingDate)}.{" "}
+                {kind === "mover" ? "Lo de antes de ese día no cambia su saldo."
+                  : "Esto se anota en su mes, pero no cambia el saldo de esa cuenta."}
+              </p>
+            )}
             {showNextMonth && (
               <label className="check next-month">
                 <input type="checkbox" checked={nextMonth} onChange={(e) => setNextMonth(e.target.checked)}

@@ -118,7 +118,14 @@ public class PlaceService {
             .params(changes.name().value(), opening.amount(), changes.openingDate(), changes.parentId(),
                 changes.archived(), changes.savings() != null ? changes.savings() : current.savings(), id, spaceId)
             .update();
-        return find(spaceId, id);
+        PlaceView updated = find(spaceId, id);
+        // Archivada deja de sumar: con saldo, ese dinero desaparecería de los totales.
+        if (updated.archived() && !current.archived() && updated.balance().signum() != 0) {
+            throw new ConflictException(updated.balance().signum() > 0
+                ? "Esta cuenta todavía tiene dinero. Muévelo a otra cuenta y después archívala."
+                : "El saldo de esta cuenta está en negativo. Corrígelo hasta que quede en cero y después archívala.");
+        }
+        return updated;
     }
 
     @Transactional(readOnly = true)
@@ -184,6 +191,25 @@ public class PlaceService {
             .orElseThrow(NotFoundException::new);
     }
 
+    /**
+     * Lo anotado antes de la fecha del saldo inicial de una cuenta no cambia su saldo. Si al pasar
+     * dinero la fecha cuenta en una cuenta y en la otra no, ese dinero aparecería o desaparecería.
+     * (Antes de las DOS fechas sí se puede: los dos saldos iniciales ya lo incluyen).
+     */
+    public void requireCountsInBoth(UUID from, UUID to, LocalDate date) {
+        record Opening(String name, LocalDate date) {}
+        List<Opening> openings = jdbc.sql("SELECT name, opening_date FROM place WHERE id IN (?, ?) ORDER BY opening_date")
+            .params(from, to)
+            .query((rs, n) -> new Opening(rs.getString(1), rs.getObject(2, LocalDate.class))).list();
+        if (openings.size() == 2 && !date.isBefore(openings.get(0).date()) && date.isBefore(openings.get(1).date())) {
+            Opening later = openings.get(1);
+            throw new ConflictException("«" + later.name() + "» empieza el "
+                + later.date().format(java.time.format.DateTimeFormatter.ofPattern("d/M/yyyy"))
+                + " y lo de antes no cambia su saldo. Usa esa fecha o una posterior, o cambia la fecha de su saldo"
+                + " inicial en Cuentas.");
+        }
+    }
+
     private UUID insertTransfer(UUID spaceId, NewTransfer t, UUID batch) {
         if (t.from().equals(t.to())) {
             throw new IllegalArgumentException("origen y destino iguales");
@@ -195,6 +221,7 @@ public class PlaceService {
         if (amount.amount().signum() == 0) {
             throw new IllegalArgumentException("monto en cero");
         }
+        requireCountsInBoth(t.from(), t.to(), t.date());
         return jdbc.sql("""
                 INSERT INTO transfer (space_id, created_by, from_place, to_place, tx_date, amount, description, batch_id)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""")

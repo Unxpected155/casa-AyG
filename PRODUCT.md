@@ -36,7 +36,10 @@ y con calma en la noche (revisar cómo va el mes).
 - **Disponible:** lo que está en las cuentas que no son de ahorro.
 - **Te sobra:** lo disponible menos lo que falta gastar del presupuesto del mes, los pagos
   fijos pendientes y las cuotas de deudas pendientes. Es lo que se puede usar sin tocar lo
-  ahorrado ni lo planeado.
+  ahorrado ni lo planeado. Un gasto anotado con fecha futura de este mes (o lo que se moverá a un
+  ahorro) sigue restándose hasta que llega su día.
+- **Ningún movimiento hace aparecer o desaparecer dinero:** mover dinero necesita una fecha que
+  cuente en las dos cuentas, y una cuenta con saldo no se archiva.
 - **«Es para el mes siguiente»:** un movimiento puede contar en el presupuesto del mes que
   viene (el salario del último día hábil, y el diezmo o el alquiler que se pagan con él). El
   saldo de la cuenta sigue la fecha real; el presupuesto, el resumen, el ahorro del mes, los
@@ -77,14 +80,16 @@ fecha se sume solo al presupuesto de ese mes.
 - **Antes de la fecha:** el saldo del apartado sigue en Disponible pero se resta de «Te sobra» y
   no se reparte al cerrar el mes. Sacar dinero antes es quitarlo del apartado.
 - **En el mes de la fecha:** el presupuesto de la categoría es lo escrito **más** lo apartado
-  (saldo del sobre al empezar el mes más lo que se le agregue ese mes), con el desglose a la vista.
+  (saldo del sobre al empezar el mes más lo que se le agregue ese mes, menos lo que se deje o se
+  pase para después), con el desglose a la vista.
   En dólares se convierte con el tipo de cambio del BCCR del día 1, fijo todo el mes. Desde ese
   mes ya no se resta aparte de «Te sobra». «Saqué dinero de este sobre» pide monto (lleno con
   todo) y cuenta destino, y queda como una transferencia.
 - **Si falta dinero al llegar la fecha:** flexible, la app ofrece aplazarlo; estricto, se usa lo
   que haya y Plan muestra cuánto faltó.
 - **Resumen y cierre:** el mes en que se aparta muestra «Apartado para {mes}» (resta de lo que
-  quedó); el mes de la fecha, «Viene de {mes}» (suma). No es ingreso. El cierre de La casa usa
+  quedó); el mes de la fecha, «Viene de {mes}» (suma, solo lo juntado en meses anteriores). Lo que
+  se deja para la próxima vez cuenta otra vez como apartado. No es ingreso. El cierre de La casa usa
   esos números. Si al cerrar el mes de la fecha quedó dinero, la app pregunta: devolverlo a la
   cuenta, pasarlo a otro sobre o dejarlo para la próxima vez.
 - **Dónde se ve:** en Plan, una línea «Ver mis apartados · N tocan este mes» que abre la lista;
@@ -126,7 +131,9 @@ fecha se sume solo al presupuesto de ese mes.
 
 ### La casa
 - Todo el dinero de la pareja entra a la casa; cada quien conserva su espacio personal.
-- Un aporte de lo personal a la casa cuenta como ingreso de la casa.
+- Un aporte de lo personal a la casa cuenta como ingreso de la casa. Sus dos lados se corrigen y se
+  borran juntos, y solo lo hace quien aportó (un lado está en su espacio personal).
+- Lo que entra directo a un ahorro de la casa es ahorro: no se reparte al cerrar el mes.
 - Ambos editan todo, con historial de quién cambió qué.
 - **Dinero personal: no es fijo ni obligatorio.** Se decide juntos al cerrar el mes:
   1. La app muestra cuánto se puede repartir sin tocar ahorros ni lo que necesita el mes
@@ -278,3 +285,9 @@ y el dinero personal, facturas y tiquetes, historia, «¿Voy bien?», notificaci
 | 2026-12-04 | Apartados en dólares se manejan en dólares; al sumarse al presupuesto se convierten con el BCCR del día 1 del mes | La conversión es real; el presupuesto no cambia cada día | Sí |
 | 2026-12-04 | En el resumen: «Apartado para {mes}» resta en el mes en que se aparta y «Viene de {mes}» suma en el mes de la fecha; no es ingreso | Que el mes del gasto no parezca gastado de más | No |
 | 2026-12-04 | Apartados se ven desde una línea en Plan («Ver mis apartados · N tocan este mes»), no en una pestaña nueva | La barra ya tiene 5 pestañas y se usa al planear, no a diario; se revisa si se vuelve de uso diario | Sí |
+| 2026-12-22 | Un gasto anotado con fecha futura de este mes sigue restándose de «Te sobra» hasta su día | Anotar el alquiler antes de pagarlo hacía parecer que sobraba más | No |
+| 2026-12-22 | «Viene de {mes}» solo suma lo apartado en meses anteriores; lo usado de un apartado no se vuelve a pedir y lo que se deja para la próxima vez se resta una sola vez | Se contaba dos veces el mismo dinero | No |
+| 2026-12-22 | No se mueve dinero con una fecha que cuenta en una cuenta y en la otra no; no se archiva una cuenta con saldo | Ese dinero desaparecía de los totales sin aviso | No |
+| 2026-12-22 | Un gasto o ingreso anterior a la fecha inicial de su cuenta sí se puede anotar, con un aviso de que no cambia el saldo | Sirve para tener la historia de meses anteriores; el saldo inicial ya lo incluye | Sí |
+| 2026-12-22 | Los dos lados de un aporte a la casa se corrigen y se borran juntos; solo lo hace quien aportó | Borrar un lado duplicaba el dinero; el otro lado es privado de quien aportó | Sí |
+| 2026-12-22 | Lo que entra directo a un ahorro de la casa cuenta como ahorrado en el resumen y en el cierre | El cierre lo repartía como si sobrara; la tasa de ahorro ya lo contaba así | No |

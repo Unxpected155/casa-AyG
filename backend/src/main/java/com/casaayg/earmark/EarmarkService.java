@@ -114,7 +114,14 @@ public class EarmarkService {
                COALESCE((SELECT sum(x.amount) FROM transfer x WHERE x.to_place = p.id
                           AND x.tx_date >= ? AND x.tx_date < ?), 0)
              - COALESCE((SELECT sum(x.amount) FROM transfer x WHERE x.from_place = p.id
-                          AND x.tx_date >= ? AND x.tx_date < ?), 0) AS added_month
+                          AND x.tx_date >= ? AND x.tx_date < ?), 0) AS added_month,
+               -- Lo que ya se usó: lo que salió del sobre desde que empezó el mes de su fecha. Se cuenta
+               -- desde que nació esta repetición: lo que usó la anterior no es de esta.
+               COALESCE((SELECT sum(x.amount) FROM transfer x WHERE x.from_place = p.id AND x.created_at > e.created_at
+                          AND x.tx_date >= date_trunc('month', e.due_date)::date AND x.tx_date <= ?), 0)
+             + COALESCE((SELECT sum(t.amount) FROM transaction t JOIN category tc ON tc.id = t.category_id
+                          WHERE t.place_id = p.id AND tc.category_group <> 'INGRESO' AND t.created_at > e.created_at
+                          AND t.tx_date >= date_trunc('month', e.due_date)::date AND t.tx_date <= ?), 0) AS used
           FROM earmark e
           JOIN place p ON p.id = e.place_id AND p.space_id = e.space_id
           JOIN category c ON c.id = e.category_id AND c.space_id = e.space_id""";
@@ -129,7 +136,7 @@ public class EarmarkService {
         BigDecimal leftover = health.health(spaceId).money().leftover();
         List<Row> rows = jdbc.sql(SELECT + " WHERE e.space_id = ? AND e.status = 'ACTIVO' ORDER BY e.due_date, p.name")
             .params(today, month.atDay(1), month.plusMonths(1).atDay(1), month.atDay(1), month.plusMonths(1).atDay(1),
-                spaceId)
+                today, today, spaceId)
             .query(EarmarkService::mapRow).list();
         List<EarmarkView> items = recommend(rows, month, leftover, rate);
         int due = (int) items.stream().filter(e -> e.needThisMonth() != null && e.needThisMonth().signum() > 0).count();
@@ -253,11 +260,12 @@ public class EarmarkService {
 
     record Row(UUID id, UUID placeId, String placeName, UUID parentId, Money.Currency currency, BigDecimal balance,
                UUID categoryId, String categoryName, LocalDate dueDate, BigDecimal target, boolean strict,
-               RepeatUnit unit, Integer every, List<Integer> months, BigDecimal addedThisMonth) {}
+               RepeatUnit unit, Integer every, List<Integer> months, BigDecimal addedThisMonth, BigDecimal used) {}
 
     /**
      * Lo que toca este mes = (meta − lo que había al empezar el mes) ÷ meses que quedan antes de la
-     * fecha (si la fecha es este mes, todo lo que falta), menos lo ya apartado este mes. Lo que sobra
+     * fecha, menos lo ya apartado este mes. Si la fecha es este mes, todo lo que falta por juntar: lo
+     * que ya se sacó para usarlo también se juntó, y no se vuelve a pedir. Lo que sobra
      * se reparte primero entre los estrictos por fecha y después entre los flexibles: si a uno no le
      * alcanza, no se le recomienda nada (la persona escribe su cifra).
      */
@@ -273,6 +281,8 @@ public class EarmarkService {
             BigDecimal recommended = null;
             boolean notEnough = false;
             BigDecimal missing = null;
+            // Todo lo que se juntó: lo que hay más lo que ya se usó desde el mes de su fecha.
+            BigDecimal collected = r.balance().max(BigDecimal.ZERO).add(r.used());
             if (r.target() != null && !due.isBefore(month)) {
                 BigDecimal startBalance = r.balance().subtract(r.addedThisMonth());
                 long monthsLeft = Math.max(1, ChronoUnit.MONTHS.between(month, due));
@@ -280,6 +290,9 @@ public class EarmarkService {
                     .divide(BigDecimal.valueOf(monthsLeft), 0, RoundingMode.CEILING);
                 need = perMonth.subtract(r.addedThisMonth()).max(BigDecimal.ZERO)
                     .min(r.target().subtract(r.balance()).max(BigDecimal.ZERO));
+                if (due.equals(month)) {
+                    need = r.target().subtract(collected).max(BigDecimal.ZERO);
+                }
                 if (need.signum() > 0) {
                     BigDecimal needCrc = r.currency() == Money.Currency.CRC ? need
                         : rate == null ? null : need.multiply(rate);
@@ -291,8 +304,8 @@ public class EarmarkService {
                     }
                 }
             }
-            if (r.target() != null && !due.isAfter(month) && r.balance().compareTo(r.target()) < 0) {
-                missing = r.target().subtract(r.balance().max(BigDecimal.ZERO));
+            if (r.target() != null && !due.isAfter(month) && collected.compareTo(r.target()) < 0) {
+                missing = r.target().subtract(collected);
             }
             out.put(r.id(), new EarmarkView(r.id(), r.placeId(), r.placeName(), r.parentId(), r.currency(),
                 r.balance(), r.categoryId(), r.categoryName(), r.dueDate(), r.target(), r.strict(), r.unit(), r.every(),
@@ -379,7 +392,7 @@ public class EarmarkService {
         YearMonth month = YearMonth.from(today);
         Row row = jdbc.sql(SELECT + " WHERE e.id = ? AND e.space_id = ? AND e.status = 'ACTIVO'")
             .params(today, month.atDay(1), month.plusMonths(1).atDay(1), month.atDay(1), month.plusMonths(1).atDay(1),
-                id, spaceId)
+                today, today, id, spaceId)
             .query(EarmarkService::mapRow).optional().orElseThrow(NotFoundException::new);
         return recommend(List.of(row), month, BigDecimal.ZERO, null).get(0);
     }
@@ -395,12 +408,12 @@ public class EarmarkService {
             }
         }
         LocalDate due = rs.getObject("due_date", LocalDate.class);
-        // En el mes de la fecha, lo que entra ya es parte del presupuesto: no cuenta como «apartado este mes».
         BigDecimal added = rs.getBigDecimal("added_month");
         return new Row(rs.getObject("id", UUID.class), rs.getObject("place_id", UUID.class), rs.getString("place_name"),
             rs.getObject("parent_id", UUID.class), Money.Currency.valueOf(rs.getString("currency").strip()),
             rs.getBigDecimal("balance"), rs.getObject("category_id", UUID.class), rs.getString("category_name"), due,
             rs.getBigDecimal("target"), rs.getBoolean("strict"), unit == null ? null : RepeatUnit.valueOf(unit),
-            rs.getObject("repeat_every", Integer.class), months, added == null ? BigDecimal.ZERO : added);
+            rs.getObject("repeat_every", Integer.class), months, added == null ? BigDecimal.ZERO : added,
+            rs.getBigDecimal("used"));
     }
 }

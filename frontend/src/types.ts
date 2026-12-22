@@ -66,6 +66,8 @@ export interface Transaction {
   nextMonth: boolean;
   /** El mes de presupuesto donde cuenta, «2026-12-01». */
   budgetMonth: string;
+  /** Un aporte a la casa (V36): el mismo id en lo personal y en la casa; se corrigen y borran juntos. */
+  contributionId: string | null;
 }
 
 export interface HistoryMonth {
