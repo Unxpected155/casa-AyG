@@ -60,6 +60,8 @@ export interface Transaction {
   recurringId: string | null;
   /** Lo anotó el cierre del mes de la casa: no se edita a mano (se reabre el mes). */
   fromClose: boolean;
+  /** Qué mes del pago fijo paga, «2026-11-01»: el suyo, o uno anterior si estaba atrasado (V38). */
+  recurringMonth: string | null;
   /** La deuda que abona (V22), o null. */
   debtId: string | null;
   /** «Es para el mes siguiente» (V32): cuenta en el presupuesto del mes siguiente. */
@@ -139,6 +141,19 @@ export interface Recurring {
   paidTransactionId: string | null;
   paidAmount: number | null;
   paidOn: string | null;
+}
+
+/** Un pago fijo de un mes que ya terminó, sin pagar (V38). */
+export interface OverduePayment {
+  id: string;
+  name: string;
+  categoryId: string;
+  placeId: string | null;
+  expectedAmount: number | null;
+  currency: Currency;
+  /** El día 1 del mes que se debe. */
+  month: string;
+  dueDate: string | null;
 }
 
 /** Una deuda con una persona (V22). Lo que falta sale de los abonos; nunca se guarda. */
@@ -229,7 +244,7 @@ export interface Earmarks {
 /** «¿Voy bien?» (GET /api/spaces/{id}/health). Montos en colones salvo los de cada deuda. */
 export interface Health {
   today: string;
-  money: { saved: number; available: number; pending: number; earmarked: number; leftover: number; missingRate: boolean };
+  money: { saved: number; available: number; pending: number; overdue: number; earmarked: number; leftover: number; missingRate: boolean };
   savingsRate: { month: number | null; savedMonth: number; incomeMonth: number; average: number | null; averageMonths: number };
   emergency: {
     goalId: string; name: string; currency: Currency; saved: number;
@@ -296,8 +311,21 @@ export interface Transfer {
   date: string;
   amount: number;
   currency: Currency;
+  /** Cuánto entró, solo en un cambio de moneda (V38). */
+  toAmount: number | null;
+  toCurrency: Currency;
   description: string | null;
   batchId: string | null;
+  createdBy: string;
+}
+
+/** La diferencia con el saldo del banco, con signo. No es gasto ni ingreso (V38). */
+export interface Adjustment {
+  id: string;
+  placeId: string;
+  date: string;
+  amount: number;
+  currency: Currency;
   createdBy: string;
 }
 

@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, messageOf } from "../api";
-import { amountChange, amountToInput, dayMonthLabel, GROUP_LABEL, money, parseAmount, todayIso } from "../format";
+import { amountChange, amountToInput, dayMonthLabel, GROUP_LABEL, money, monthNameOf, parseAmount, shiftMonth, todayIso } from "../format";
 import { useApp } from "../state";
-import type { Currency, Debt, Recurring, Transaction } from "../types";
+import type { Currency, Debt, OverduePayment, Recurring, Transaction } from "../types";
 import { installmentLeft, payPreset, useDebts } from "../debts";
 import { EntrySheet } from "./EntrySheet";
 import { useUndo } from "./Undo";
@@ -25,6 +25,26 @@ function useRecurring(year: number, month: number) {
   return items;
 }
 
+/** Lo que falta pagar: un pago fijo de este mes ({@link month} null) o uno atrasado de un mes anterior. */
+type Due = Pick<Recurring, "id" | "name" | "categoryId" | "placeId" | "expectedAmount" | "currency" | "dueDate">
+  & { key: string; month: string | null };
+
+function useOverdue(): Due[] {
+  const { space, version } = useApp();
+  const [items, setItems] = useState<Due[]>([]);
+  useEffect(() => {
+    if (!space) return;
+    let cancelled = false;
+    api.get<OverduePayment[]>(`/api/spaces/${space.id}/recurring/overdue`)
+      .then((list) => !cancelled && setItems(list.map((o) => ({ ...o, key: `${o.id}|${o.month}` }))))
+      .catch(() => !cancelled && setItems([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [space, version]);
+  return items;
+}
+
 function whenLabel(r: { dueDate: string | null }): string {
   if (!r.dueDate) return "sin fecha fija";
   const today = todayIso();
@@ -38,23 +58,25 @@ function whenLabel(r: { dueDate: string | null }): string {
 
 /**
  * "Por pagar" en el mes: los pagos fijos activos que aún no se pagaron. "Ya lo pagué" abre la
- * hoja de anotar llena con el pago fijo, que queda ligado y deja de recordarse ese mes.
+ * hoja de anotar llena con el pago fijo, que queda ligado y deja de recordarse ese mes. Arriba van
+ * los atrasados de meses anteriores: se pagan igual, o se quitan si no se van a pagar.
  */
 export function DueList() {
   const { space, month, categories, touch } = useApp();
   const items = useRecurring(month.year, month.month);
+  const overdue = useOverdue();
   const { debts } = useDebts();
   const undo = useUndo();
-  const [paying, setPaying] = useState<Recurring | null>(null);
+  const [paying, setPaying] = useState<Due | null>(null);
   // «Ya lo pagué» con gastos ya anotados que podrían ser este pago: se pregunta antes de anotar otro.
-  const [asking, setAsking] = useState<{ r: Recurring; found: Transaction[] } | null>(null);
+  const [asking, setAsking] = useState<{ r: Due; found: Transaction[] } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [payingDebt, setPayingDebt] = useState<Debt | null>(null);
   if (!items) return null;
 
-  const paidAlready = async (r: Recurring) => {
+  const paidAlready = async (r: Due) => {
     if (!space) return;
-    setBusy(r.id);
+    setBusy(r.key);
     try {
       const found = await alreadyNoted(space.id, r, month.year, month.month);
       if (found.length > 0) setAsking({ r, found });
@@ -66,11 +88,18 @@ export function DueList() {
     }
   };
 
-  const link = async (r: Recurring, tx: Transaction) => {
+  const dismiss = (r: Due) => {
+    if (!space || !r.month) return;
+    const [year, m] = r.month.split("-").map(Number);
+    undo.schedule(r.key, `Quitaste «${r.name}» de ${monthNameOf(r.month)}.`,
+      () => api.post(`/api/spaces/${space.id}/recurring/${r.id}/skip`, { year, month: m }));
+  };
+
+  const link = async (r: Due, tx: Transaction) => {
     if (!space) return;
     setBusy(tx.id);
     try {
-      await api.put(`/api/spaces/${space.id}/transactions/${tx.id}/recurring`, { recurringId: r.id });
+      await api.put(`/api/spaces/${space.id}/transactions/${tx.id}/recurring`, { recurringId: r.id, recurringMonth: r.month });
       setAsking(null);
       undo.notify(`Listo: «${tx.description}» quedó como el pago de «${r.name}».`);
       touch();
@@ -87,8 +116,9 @@ export function DueList() {
   const quotasDue = quotas.filter((d) => installmentLeft(d) > 0)
     .sort((a, b) => (a.installmentDueDate ?? "9").localeCompare(b.installmentDueDate ?? "9"));
   if (active.length === 0 && quotas.length === 0) return null;
-  const pending = active.filter((r) => !r.paidTransactionId);
-  const paid = active.length - pending.length + (quotas.length - quotasDue.length);
+  const thisMonth: Due[] = active.filter((r) => !r.paidTransactionId).map((r) => ({ ...r, key: r.id, month: null }));
+  const pending = [...overdue.filter((r) => !undo.hidden.has(r.key)), ...thisMonth];
+  const paid = active.length - thisMonth.length + (quotas.length - quotasDue.length);
 
   return (
     <section className="group due-list" aria-labelledby="due-title">
@@ -98,23 +128,30 @@ export function DueList() {
       ) : (
         <ul className="rows">
           {pending.map((r) => (
-            <li key={r.id} className="row">
+            <li key={r.key} className="row">
               <div className="row-main">
                 <span className="due-text">
                   <span className="row-name">{r.name}</span>
-                  <span className={`due-when${r.dueDate && r.dueDate <= todayIso() ? " late" : ""}`}>
-                    {whenLabel(r)}
+                  <span className={`due-when${r.month || (r.dueDate && r.dueDate <= todayIso()) ? " late" : ""}`}>
+                    {r.month ? `atrasado, de ${monthNameOf(r.month)}` : whenLabel(r)}
                     {r.expectedAmount != null && <> · <span className="figure">{money(r.expectedAmount, r.currency)}</span></>}
                   </span>
                 </span>
-                {asking?.r.id !== r.id && (
-                  <button type="button" className="button secondary small" disabled={busy === r.id}
-                          onClick={() => void paidAlready(r)}>Ya lo pagué</button>
+                {asking?.r.key !== r.key && (
+                  <span className="due-buttons">
+                    {r.month && (
+                      <button type="button" className="button ghost small" disabled={busy === r.key}
+                              aria-label={`Quitar ${r.name} de ${monthNameOf(r.month)}: no se va a pagar`}
+                              onClick={() => dismiss(r)}>Quitar</button>
+                    )}
+                    <button type="button" className="button secondary small" disabled={busy === r.key}
+                            onClick={() => void paidAlready(r)}>Ya lo pagué</button>
+                  </span>
                 )}
               </div>
-              {asking?.r.id === r.id && (
-                <div className="due-ask" role="group" aria-labelledby={`ask-${r.id}`}>
-                  <p id={`ask-${r.id}`} className="due-ask-title">
+              {asking?.r.key === r.key && (
+                <div className="due-ask" role="group" aria-labelledby={`ask-${r.key}`}>
+                  <p id={`ask-${r.key}`} className="due-ask-title">
                     {asking.found.length === 1 ? "¿Es este gasto que ya anotaste?" : "¿Es alguno de estos gastos que ya anotaste?"}
                   </p>
                   <ul className="due-ask-list">
@@ -164,6 +201,8 @@ export function DueList() {
           preset={{
             categoryId: paying.categoryId, description: paying.name, amount: paying.expectedAmount,
             currency: paying.currency, placeId: paying.placeId, recurringId: paying.id,
+            recurringMonth: paying.month ?? undefined,
+            title: paying.month ? `Pagar ${paying.name} de ${monthNameOf(paying.month)}` : undefined,
           }}
           onClose={() => setPaying(null)}
         />
@@ -179,16 +218,25 @@ export function DueList() {
 /**
  * Gastos ya anotados que pueden ser este pago fijo: misma categoría y moneda, del mismo mes de
  * presupuesto y sin ligar a nada (ni pago fijo, ni deuda, ni diezmo de un ingreso, ni cierre).
- * Se mira también el mes anterior por los gastos marcados «para el mes siguiente».
+ * Se mira también el mes anterior por los gastos marcados «para el mes siguiente». Un atrasado pudo
+ * pagarse en cualquier mes desde el suyo hasta este.
  */
-async function alreadyNoted(spaceId: string, r: Recurring, year: number, month: number): Promise<Transaction[]> {
+async function alreadyNoted(spaceId: string, r: Due, year: number, month: number): Promise<Transaction[]> {
   const budgetMonth = `${year}-${String(month).padStart(2, "0")}-01`;
-  const prev = month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
-  const pages = await Promise.all([{ year, month }, prev].map((m) =>
+  const firstMonth = r.month ?? budgetMonth;
+  const [firstYear, firstNumber] = firstMonth.split("-").map(Number);
+  const months = [{ year, month }];
+  // Hasta el mes anterior al que se debe; con tope de un año.
+  for (let back = 1; back <= 12; back++) {
+    const ym = shiftMonth({ year, month }, -back);
+    months.push(ym);
+    if (ym.year * 12 + ym.month < (firstYear ?? year) * 12 + (firstNumber ?? month)) break;
+  }
+  const pages = await Promise.all(months.map((m) =>
     api.get<{ items: Transaction[] }>(
       `/api/spaces/${spaceId}/transactions?year=${m.year}&month=${m.month}&size=100&categoryId=${r.categoryId}`)));
   return pages.flatMap((p) => p.items)
-    .filter((t) => t.budgetMonth === budgetMonth && t.currency === r.currency && !t.recurringId
+    .filter((t) => t.budgetMonth >= firstMonth && t.budgetMonth <= budgetMonth && t.currency === r.currency && !t.recurringId
       && !t.debtId && !t.titheOf && !t.fromClose)
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 3);

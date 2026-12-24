@@ -1917,6 +1917,13 @@ details.more summary {
   align-items: center;
 }
 
+.due-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+
 .due-done,
 .due-paid {
   padding-top: var(--s3);

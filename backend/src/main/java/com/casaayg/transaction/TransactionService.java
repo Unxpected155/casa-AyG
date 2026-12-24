@@ -57,11 +57,23 @@ public class TransactionService {
      * {@code tithe}: este ingreso debe diezmo (V25: queda en «Diezmo por dar»; no se anota el gasto solo).
      * {@code recurringId}: el pago fijo que se está pagando (solo al anotar).
      * {@code debtId}: la deuda que se está abonando (solo al anotar; luego no cambia).
+     * {@code recurringMonth}: qué mes del pago fijo se paga, si es uno atrasado (V38); null = el del gasto.
      * {@code nextMonth}: cuenta en el presupuesto del mes siguiente (V32); el saldo sigue la fecha.
      */
     public record TransactionData(UUID categoryId, LocalDate date, Description description, Money money,
                                   String paymentMethod, UUID placeId, BigDecimal gross, boolean tithe,
-                                  UUID recurringId, UUID debtId, boolean nextMonth) {
+                                  UUID recurringId, UUID debtId, boolean nextMonth, LocalDate recurringMonth) {
+
+        public TransactionData {
+            requireFirstDay(recurringMonth);
+        }
+
+        public TransactionData(UUID categoryId, LocalDate date, Description description, Money money,
+                               String paymentMethod, UUID placeId, BigDecimal gross, boolean tithe,
+                               UUID recurringId, UUID debtId, boolean nextMonth) {
+            this(categoryId, date, description, money, paymentMethod, placeId, gross, tithe, recurringId, debtId,
+                nextMonth, null);
+        }
 
         public TransactionData(UUID categoryId, LocalDate date, Description description, Money money,
                                String paymentMethod, UUID placeId, BigDecimal gross, boolean tithe,
@@ -96,7 +108,8 @@ public class TransactionService {
                                   String source, UUID createdBy, boolean beforeMerge, UUID placeId,
                                   BigDecimal grossAmount, UUID titheOf, UUID titheId, UUID recurringId,
                                   boolean fromClose, UUID debtId, boolean titheOwed,
-                                  boolean nextMonth, LocalDate budgetMonth, UUID contributionId) {}
+                                  boolean nextMonth, LocalDate budgetMonth, UUID contributionId,
+                                  LocalDate recurringMonth) {}
 
     /**
      * Lo que se sugiere al anotar: la categoría que se usó antes con esa descripción, el último
@@ -126,7 +139,8 @@ public class TransactionService {
         created_by, origin_space_id IS NOT NULL AS before_merge, place_id, gross_amount, tithe_of,
         (SELECT d.id FROM transaction d WHERE d.tithe_of = transaction.id) AS tithe_id, recurring_id,
         EXISTS (SELECT 1 FROM month_close_item i WHERE i.tx_id = transaction.id) AS from_close, debt_id,
-        tithe_owed, next_month, budget_month, contribution_id""";
+        tithe_owed, next_month, budget_month, contribution_id,
+        CASE WHEN recurring_id IS NOT NULL THEN LEAST(recurring_month, budget_month) END AS recurring_month""";
 
     @Transactional(readOnly = true)
     public Page list(UUID spaceId, YearMonth month, int page, int size) {
@@ -232,12 +246,12 @@ public class TransactionService {
         UUID id = jdbc.sql("""
                 INSERT INTO transaction (space_id, created_by, category_id, tx_date, description, amount,
                                          currency, payment_method, source, dedup_hash, place_id, gross_amount,
-                                         recurring_id, debt_id, tithe_owed, next_month)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""")
+                                         recurring_id, debt_id, tithe_owed, next_month, recurring_month)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""")
             .params(spaceId, CurrentUser.require(), data.categoryId(), data.date(), data.description().value(),
                 data.money().amount(), data.money().currency().name(), data.paymentMethod(), source, dedupHash,
                 data.placeId(), income ? data.gross() : null, data.recurringId(), data.debtId(),
-                income && data.tithe(), data.nextMonth())
+                income && data.tithe(), data.nextMonth(), data.recurringId() == null ? null : data.recurringMonth())
             .query(UUID.class).single();
         return find(spaceId, id);
     }
@@ -336,7 +350,8 @@ public class TransactionService {
      * diezmo ligado, ni lo que anotó el cierre del mes.
      */
     @Transactional
-    public TransactionView linkRecurring(UUID spaceId, UUID id, UUID recurringId) {
+    public TransactionView linkRecurring(UUID spaceId, UUID id, UUID recurringId, LocalDate recurringMonth) {
+        requireFirstDay(recurringMonth);
         spaces.requireWritable(spaceId);
         TransactionView tx = find(spaceId, id);
         requireNotFromClose(id);
@@ -347,10 +362,16 @@ public class TransactionService {
                 throw new ConflictException("Solo un gasto normal puede ser un pago fijo.");
             }
         }
-        jdbc.sql("UPDATE transaction SET recurring_id = ?, updated_at = now() WHERE id = ? AND space_id = ?")
-            .params(recurringId, id, spaceId).update();
+        jdbc.sql("UPDATE transaction SET recurring_id = ?, recurring_month = ?, updated_at = now() WHERE id = ? AND space_id = ?")
+            .params(recurringId, recurringId == null ? null : recurringMonth, id, spaceId).update();
         changes.tellOwners(spaceId);
         return find(spaceId, id);
+    }
+
+    private static void requireFirstDay(LocalDate month) {
+        if (month != null && month.getDayOfMonth() != 1) {
+            throw new IllegalArgumentException("el mes va con su día 1");
+        }
     }
 
     /** Un abono: es un gasto, sin diezmo ni pago fijo, y cabe en lo que falta de la deuda. */
@@ -518,6 +539,7 @@ public class TransactionService {
             rs.getObject("place_id", UUID.class), rs.getBigDecimal("gross_amount"), rs.getObject("tithe_of", UUID.class),
             rs.getObject("tithe_id", UUID.class), rs.getObject("recurring_id", UUID.class), rs.getBoolean("from_close"),
             rs.getObject("debt_id", UUID.class), rs.getBoolean("tithe_owed"), rs.getBoolean("next_month"),
-            rs.getObject("budget_month", LocalDate.class), rs.getObject("contribution_id", UUID.class));
+            rs.getObject("budget_month", LocalDate.class), rs.getObject("contribution_id", UUID.class),
+            rs.getObject("recurring_month", LocalDate.class));
     }
 }

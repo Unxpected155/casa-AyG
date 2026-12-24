@@ -20,7 +20,7 @@ interface Change {
   actor: string;
   actorName: string;
   owner: string | null;
-  entity: "MOVIMIENTO" | "TRANSFERENCIA";
+  entity: "MOVIMIENTO" | "TRANSFERENCIA" | "AJUSTE";
   action: "EDITO" | "BORRO";
   before: Snapshot;
   after: Snapshot | null;

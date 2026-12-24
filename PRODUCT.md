@@ -40,6 +40,16 @@ y con calma en la noche (revisar cómo va el mes).
   ahorro) sigue restándose hasta que llega su día.
 - **Ningún movimiento hace aparecer o desaparecer dinero:** mover dinero necesita una fecha que
   cuente en las dos cuentas, y una cuenta con saldo no se archiva.
+- **Cambiar colones y dólares:** es mover dinero entre dos cuentas, con dos montos: cuánto salió y
+  cuánto entró, como dice el comprobante. No es gasto ni ingreso, y la app no pone el tipo de
+  cambio. Si va a un ahorro (o sale de él), cuenta lo que salió de lo disponible o volvió a él.
+- **Pagos fijos atrasados:** uno sin pagar al terminar su mes pasa al siguiente como atrasado,
+  arriba en «Por pagar», y se resta de «Te sobra» con el dinero de su categoría (si el presupuesto
+  de la categoría ya alcanza para cubrirlo, no se resta otra vez). Se va al pagarlo (el gasto cuenta
+  en el mes en que se paga) o con «Quitar», que solo quita ese mes. Pausarlo quita sus atrasados.
+- **Cuadrar con el banco:** la persona escribe el saldo que dice el banco (con sus sobres, si
+  tiene) o el que contó, y la diferencia queda como «Ajuste»: cambia el saldo, pero no es gasto, ingreso,
+  ahorro del mes ni dinero apartado. No se edita: se borra y se cuadra de nuevo.
 - **«Es para el mes siguiente»:** un movimiento puede contar en el presupuesto del mes que
   viene (el salario del último día hábil, y el diezmo o el alquiler que se pagan con él). El
   saldo de la cuenta sigue la fecha real; el presupuesto, el resumen, el ahorro del mes, los
@@ -304,3 +314,9 @@ y el dinero personal, facturas y tiquetes, historia, «¿Voy bien?», notificaci
 | 2026-12-24 | No se quita «Es de ahorro» a la cuenta de una meta sin archivar | Toda meta vive en una cuenta de ahorro; su dinero pasaba a verse disponible | No |
 | 2026-12-24 | El diezmo dado de más en una moneda cubre lo pendiente de la otra, al BCCR del día en que se dio | Lo debido en dólares y dado en colones quedaba pendiente para siempre | Sí |
 | 2026-12-24 | «Hoy» es siempre el día de Costa Rica, en la app y en la base de datos | El servidor está en UTC: desde las 6 p. m. los saldos ya usaban la fecha de mañana | No |
+| 2026-12-24 | Cambiar de moneda: la persona escribe cuánto salió y cuánto entró; no es gasto ni ingreso | Cuadra exacto con el banco; con el tipo de cambio del BCCR no coincidiría. Difícil de cambiar: queda guardado en cada cambio | No |
+| 2026-12-24 | Un pago fijo sin pagar pasa al mes siguiente como atrasado y se resta de «Te sobra»; si no se va a pagar, la persona lo quita | Que no se olvide | No |
+| 2026-12-24 | Los atrasos se cuentan desde el mes en que llega esta versión; uno creado o reanudado después de su día empieza el mes siguiente | Los pagos viejos que no se ligaron saldrían como atrasos falsos | Sí |
+| 2026-12-24 | Lo atrasado se suma a lo pendiente de su categoría y se compara con lo que queda de su presupuesto (cuenta lo mayor), también los pagos fijos sin día | Es la misma regla de los pagos fijos del mes: al pagarlo, «Te sobra» no cambia | Sí |
+| 2026-12-24 | Si el banco dice otro saldo, la diferencia queda como «Ajuste», aparte de gastos e ingresos | Cuadrar sin alterar el resumen del mes. Difícil de cambiar: afecta el historial | No |
+| 2026-12-24 | Una cuenta con sobres se cuadra contra el total (la cuenta más sus sobres) y la diferencia queda en la cuenta | El banco no conoce los sobres | Sí |
