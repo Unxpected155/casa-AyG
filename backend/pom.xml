@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.2</version>
+        <version>4.1.4</version>
         <relativePath/>
     </parent>
 
@@ -21,7 +21,7 @@
         <java.version>25</java.version>
         <!-- La misma versión que trae spring-security-webauthn (para el emulador de los tests).
              Se actualiza a mano junto con Spring Boot: Dependabot la ignora (ver dependabot.yml). -->
-        <webauthn4j.version>0.31.10.RELEASE</webauthn4j.version>
+        <webauthn4j.version>0.31.11.RELEASE</webauthn4j.version>
     </properties>
 
     <!--

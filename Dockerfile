@@ -13,7 +13,7 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-FROM eclipse-temurin:25-jdk-noble@sha256:80f67fb3d6f76e2d817d98a4cc2a9cf05f054d4e6adc5e2144bde671d722e63f AS build
+FROM eclipse-temurin:25-jdk-noble@sha256:4b8048a40721206a8880e8cd3a6a699fb3d94be4afb5c8ff587bbd8b303149a1 AS build
 WORKDIR /build
 # El wrapper de Maven necesita curl y unzip para bajar Maven (y verifica su SHA-256).
 # Solo en esta etapa: no llegan a la imagen final.
@@ -29,7 +29,7 @@ COPY --from=frontend /build/frontend/dist frontend/dist
 RUN ./backend/mvnw -B -ntp -q -f backend/pom.xml package -DskipTests \
  && cp backend/target/casa-ayg-*.jar /build/app.jar
 
-FROM eclipse-temurin:25-jre-noble@sha256:e3b6f7887a50f20d8f07abf279d8a81a5953fb398a9555bd9edd56b9bd15968c AS runtime
+FROM eclipse-temurin:25-jre-noble@sha256:e1f573688f5faf6da5726c0edc3a52bfd8b160f512532ba3aa5a37a79d5c9ffb AS runtime
 # Usuario fijo sin privilegios y sin shell de login. El jar es de root y de solo lectura:
 # si alguien lograra ejecutar código en la app, no puede modificarla.
 RUN groupadd --system --gid 10001 app \
