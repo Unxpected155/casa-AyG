@@ -30,6 +30,11 @@ RUN ./backend/mvnw -B -ntp -q -f backend/pom.xml package -DskipTests \
  && cp backend/target/casa-ayg-*.jar /build/app.jar
 
 FROM eclipse-temurin:25-jre-noble@sha256:e1f573688f5faf6da5726c0edc3a52bfd8b160f512532ba3aa5a37a79d5c9ffb AS runtime
+# La base aún trae login y passwd sin el parche de CVE-2026-150246 (Trivy frena la imagen).
+# Quitar este paso cuando una base más nueva ya lo incluya.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends --only-upgrade login passwd \
+ && rm -rf /var/lib/apt/lists/*
 # Usuario fijo sin privilegios y sin shell de login. El jar es de root y de solo lectura:
 # si alguien lograra ejecutar código en la app, no puede modificarla.
 RUN groupadd --system --gid 10001 app \
