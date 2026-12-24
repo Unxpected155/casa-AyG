@@ -110,6 +110,9 @@ public class PlaceService {
         if (changes.parentId() != null) {
             requireValidParent(spaceId, id, current.kind(), current.currency(), changes.parentId());
         }
+        if (current.savings() && Boolean.FALSE.equals(changes.savings())) {
+            requireNoGoal(spaceId, id);
+        }
         Money opening = new Money(changes.openingBalance(), current.currency());
         jdbc.sql("""
                 UPDATE place SET name = ?, opening_balance = ?, opening_date = ?, parent_id = ?, archived = ?,
@@ -126,6 +129,17 @@ public class PlaceService {
                 : "El saldo de esta cuenta está en negativo. Corrígelo hasta que quede en cero y después archívala.");
         }
         return updated;
+    }
+
+    /** Toda meta vive en una cuenta de ahorro: si deja de serlo, su dinero se vería como disponible. */
+    private void requireNoGoal(UUID spaceId, UUID placeId) {
+        jdbc.sql("""
+                SELECT g.name FROM goal_place gp JOIN goal g ON g.id = gp.goal_id AND g.space_id = gp.space_id
+                 WHERE gp.place_id = ? AND gp.space_id = ? AND g.status <> 'ARCHIVADA' LIMIT 1""")
+            .params(placeId, spaceId).query(String.class).optional().ifPresent(goal -> {
+                throw new ConflictException("Aquí está el dinero de tu meta «" + goal + "», así que tiene que ser de "
+                    + "ahorro. Primero cambia la cuenta de esa meta en Metas.");
+            });
     }
 
     @Transactional(readOnly = true)

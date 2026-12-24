@@ -14,6 +14,9 @@ spring:
     url: ${CASAAYG_DB_URL:jdbc:postgresql://localhost:5432/casaayg}
     username: casaayg_app
     password: ${db_app_password}
+    hikari:
+      # current_date es el día de Costa Rica (los saldos y «Te sobra» dependen de eso).
+      connection-init-sql: SET TIME ZONE 'America/Costa_Rica'
 
   # Flyway usa otro rol: casaayg_owner, dueño del esquema.
   flyway:
