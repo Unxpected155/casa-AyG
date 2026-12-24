@@ -54,6 +54,7 @@ y con calma en la noche (revisar cómo va el mes).
       dividido entre los ingresos del mes, comparada con el promedio de los meses cerrados.
 - Un depósito a mitad de mes cuenta de inmediato en ambas. Sacar dinero de un ahorro la baja.
 - **Toda meta (también el fondo de emergencia) tiene al menos una cuenta, y solo de ahorro.**
+  A una cuenta con una meta no se le puede quitar «Es de ahorro» sin cambiar antes la meta.
   Ligar una cuenta de gastos haría que todo su saldo, y cada ingreso y gasto, contara como avance.
   Al crear la meta se elige «¿Dónde está el dinero?»:
   - **En una cuenta aparte:** un CDP, o una cuenta o sobre marcado «Es de ahorro».
@@ -99,7 +100,9 @@ fecha se sume solo al presupuesto de ese mes.
 ### Fondo de emergencia
 - Meta por defecto: 3 meses de gastos, configurable por la persona.
 - Gastos de referencia: promedio de los meses cerrados que tienen datos (hasta 3). Si todavía
-  no hay meses cerrados, se usa el presupuesto del mes.
+  no hay meses cerrados con gastos, se usa el presupuesto del mes, que en cada categoría nunca es
+  menos que sus pagos fijos.
+- Un fondo completo sigue saliendo en «¿Voy bien?»; si se usa, se dice cuánto falta para volver a llenarlo.
 - Los gastos en dólares se convierten a colones con el tipo de cambio del BCCR. Los colones
   van siempre primero.
 
@@ -110,6 +113,8 @@ fecha se sume solo al presupuesto de ese mes.
 - Marcarla no anota el gasto: suma a **«Diezmo por dar»**. Anotar un gasto en la categoría
   «Diezmo» lo baja.
 - Lo pendiente se arrastra de mes a mes hasta darlo.
+- Lo que se da cubre primero lo pendiente en su moneda; lo que se dio de más cubre lo de la otra,
+  al tipo de cambio del BCCR del día en que se dio.
 - Los intereses del CDP son ingresos: si se marca al renovar, también suman.
 
 ### CDP
@@ -127,6 +132,8 @@ fecha se sume solo al presupuesto de ese mes.
 - Un gasto en «Pago de deudas» siempre es un abono: al anotarlo se elige a cuál deuda va. Si no
   hay deudas anotadas, la app pide anotarla primero en Deudas.
 - Con fecha límite: «Necesitas ₡X al mes para terminar a tiempo; tu promedio es ₡Y», con estado.
+- El mes en curso no baja el promedio hasta que pasa el día de la cuota (sin día, el fin de mes),
+  y su pago cuenta entre los que faltan mientras no se haya hecho.
 - Sin fecha límite: lo que llevas, lo que falta, y «a tu ritmo terminarías en…» como estimado.
 
 ### La casa
@@ -291,3 +298,9 @@ y el dinero personal, facturas y tiquetes, historia, «¿Voy bien?», notificaci
 | 2026-12-22 | Un gasto o ingreso anterior a la fecha inicial de su cuenta sí se puede anotar, con un aviso de que no cambia el saldo | Sirve para tener la historia de meses anteriores; el saldo inicial ya lo incluye | Sí |
 | 2026-12-22 | Los dos lados de un aporte a la casa se corrigen y se borran juntos; solo lo hace quien aportó | Borrar un lado duplicaba el dinero; el otro lado es privado de quien aportó | Sí |
 | 2026-12-22 | Lo que entra directo a un ahorro de la casa cuenta como ahorrado en el resumen y en el cierre | El cierre lo repartía como si sobrara; la tasa de ahorro ya lo contaba así | No |
+| 2026-12-24 | Una deuda no sale atrasada por la cuota de este mes antes de su día | Quien paga a tiempo veía «Ojo» cada inicio de mes | No |
+| 2026-12-24 | Sin meses cerrados con gastos, el fondo de emergencia se calcula con el presupuesto y, si no hay, con los pagos fijos | Tras la guía del primer día la meta salía en ₡0 | No |
+| 2026-12-24 | Un fondo de emergencia completo se sigue mostrando; si baja, se dice cuánto falta, sin cambiar su estado solo | «¿Voy bien?» decía que no había fondo | Sí |
+| 2026-12-24 | No se quita «Es de ahorro» a la cuenta de una meta sin archivar | Toda meta vive en una cuenta de ahorro; su dinero pasaba a verse disponible | No |
+| 2026-12-24 | El diezmo dado de más en una moneda cubre lo pendiente de la otra, al BCCR del día en que se dio | Lo debido en dólares y dado en colones quedaba pendiente para siempre | Sí |
+| 2026-12-24 | «Hoy» es siempre el día de Costa Rica, en la app y en la base de datos | El servidor está en UTC: desde las 6 p. m. los saldos ya usaban la fecha de mañana | No |

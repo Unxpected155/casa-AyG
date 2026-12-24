@@ -84,7 +84,7 @@ function emergency(h: Health): Signal {
   }
   if (e.monthsCovered === null) {
     return { ...base, text: `Tiene ${money(e.saved, e.currency)}.`, status: null, tone: "neutral", fill: null,
-      detail: "Cuando termine un mes con gastos anotados, te digo cuántos meses cubre." };
+      detail: "Anota tus pagos fijos o tu presupuesto en Plan y te digo cuántos meses cubre." };
   }
   const months = oneDecimal.format(e.monthsCovered);
   const complete = e.monthsCovered >= e.targetMonths;

@@ -45,6 +45,10 @@ public class HealthService {
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     /** Meses cerrados que se promedian para comparar la tasa de ahorro (y el ritmo de abonos). */
     private static final int BASELINE = 3;
+    /** Lo que se pierde al redondear una deuda en cuotas iguales no la vuelve atrasada: ₡1 o 5 centavos. */
+    private static BigDecimal rounding(Money.Currency currency) {
+        return currency == Money.Currency.CRC ? BigDecimal.ONE : new BigDecimal("0.05");
+    }
 
     private final JdbcClient jdbc;
     private final Spaces spaces;
@@ -253,8 +257,10 @@ public class HealthService {
     private static Emergency emergency(List<GoalView> goalList) {
         return goalList.stream()
             .filter(g -> g.kind() == GoalService.Kind.EMERGENCIA
-                && (g.status() == GoalService.Status.ACTIVA || g.status() == GoalService.Status.PAUSADA))
-            .min(Comparator.comparingInt(GoalView::priority))
+                && g.status() != GoalService.Status.ARCHIVADA)
+            // Uno completo también cuenta: sigue ahí, y si se usa se ve cuánto falta reponer.
+            .min(Comparator.comparing((GoalView g) -> g.status() == GoalService.Status.CUMPLIDA)
+                .thenComparingInt(GoalView::priority))
             .map(g -> new Emergency(g.id(), g.name(), g.currency(), g.saved(), g.monthlyExpenses(),
                 g.monthlyExpenses() == null || g.monthlyExpenses().signum() <= 0 ? null
                     : g.saved().max(BigDecimal.ZERO).divide(g.monthlyExpenses(), 1, RoundingMode.DOWN),
@@ -270,14 +276,13 @@ public class HealthService {
         List<DebtHealth> items = new ArrayList<>();
         for (DebtView d : debtList) {
             total = total.add(toCrc(d.remaining(), d.currency(), rate, ignored));
-            BigDecimal average = monthlyAverage(spaceId, d.id(), month);
+            BigDecimal average = monthlyAverage(spaceId, d, month, today);
             BigDecimal needed = null;
             LocalDate end = null;
             DebtStatus status;
             if (d.dueDate() != null) {
-                long months = Math.max(1, ChronoUnit.MONTHS.between(month.atDay(1), d.dueDate().withDayOfMonth(1)));
-                needed = d.remaining().divide(BigDecimal.valueOf(months), 2, RoundingMode.UP);
-                status = !d.dueDate().isBefore(today) && average.compareTo(needed) >= 0
+                needed = d.remaining().divide(BigDecimal.valueOf(paymentsLeft(d, month)), 2, RoundingMode.UP);
+                status = !d.dueDate().isBefore(today) && average.add(rounding(d.currency())).compareTo(needed) >= 0
                     ? DebtStatus.A_TIEMPO : DebtStatus.ATRASADA;
             } else {
                 status = DebtStatus.SIN_FECHA;
@@ -293,23 +298,50 @@ public class HealthService {
     }
 
     /**
-     * Promedio mensual de abonos: lo abonado en los últimos meses (hasta 3, contando el actual)
-     * entre los meses que van desde el primer abono de esa ventana. Sin abonos, 0.
+     * Cuántos pagos caben hasta la fecha acordada, contando el de este mes si todavía no se hizo.
+     * Con día de cuota, el último mes solo cuenta si ese día cae antes de la fecha.
      */
-    private BigDecimal monthlyAverage(UUID spaceId, UUID debtId, YearMonth month) {
-        YearMonth from = month.minusMonths(BASELINE - 1);
+    static long paymentsLeft(DebtView d, YearMonth month) {
+        YearMonth last = YearMonth.from(d.dueDate());
+        if (d.installmentDay() != null
+                && last.atDay(Math.min(d.installmentDay(), last.lengthOfMonth())).isAfter(d.dueDate())) {
+            last = last.minusMonths(1);
+        }
+        long payments = ChronoUnit.MONTHS.between(month, last) + (paidThisMonth(d) ? 0 : 1);
+        return Math.max(1, payments);
+    }
+
+    /** Si el pago de este mes ya se hizo: la cuota completa o, sin cuota, cualquier abono. */
+    private static boolean paidThisMonth(DebtView d) {
+        return d.installment() == null ? d.paidThisMonth().signum() > 0
+            : d.paidThisMonth().compareTo(d.installment()) >= 0;
+    }
+
+    /**
+     * Promedio mensual de abonos: lo abonado en los últimos meses (hasta 3, contando el actual)
+     * entre los meses que van desde el primer abono de esa ventana. Sin abonos, 0. Mientras no
+     * pase el día de la cuota (sin día, el fin de mes), el mes actual no baja el promedio.
+     */
+    private BigDecimal monthlyAverage(UUID spaceId, DebtView d, YearMonth month, LocalDate today) {
+        BigDecimal current = averageUntil(spaceId, d.id(), month);
+        LocalDate due = d.installmentDueDate() != null ? d.installmentDueDate() : month.atEndOfMonth();
+        return today.isAfter(due) ? current : current.max(averageUntil(spaceId, d.id(), month.minusMonths(1)));
+    }
+
+    private BigDecimal averageUntil(UUID spaceId, UUID debtId, YearMonth last) {
+        YearMonth from = last.minusMonths(BASELINE - 1);
         return jdbc.sql("""
                 SELECT sum(t.amount) AS total, min(t.tx_date) AS first_on
                   FROM transaction t
                  WHERE t.space_id = ? AND t.debt_id = ? AND t.tx_date >= ? AND t.tx_date < ?""")
-            .params(spaceId, debtId, from.atDay(1), month.plusMonths(1).atDay(1))
+            .params(spaceId, debtId, from.atDay(1), last.plusMonths(1).atDay(1))
             .query((rs, n) -> {
                 BigDecimal sum = rs.getBigDecimal("total");
                 LocalDate first = rs.getObject("first_on", LocalDate.class);
                 if (sum == null || first == null) {
                     return BigDecimal.ZERO;
                 }
-                long months = ChronoUnit.MONTHS.between(YearMonth.from(first), month) + 1;
+                long months = ChronoUnit.MONTHS.between(YearMonth.from(first), last) + 1;
                 return sum.divide(BigDecimal.valueOf(months), 2, RoundingMode.HALF_UP);
             })
             .single();

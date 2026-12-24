@@ -118,10 +118,15 @@ export function Goals() {
 
 /** La frase del plan: lo que hay que hacer, en palabras. */
 function planText(g: Goal): string {
-  if (g.status === "CUMPLIDA") return "¡Lo lograron!";
+  if (g.status === "CUMPLIDA") {
+    // El fondo se usa cuando hace falta: si bajó, se dice cuánto falta para volver a completarlo.
+    return g.kind === "EMERGENCIA" && g.remaining > 0
+      ? `Ya lo habías completado. Te faltan ${money(g.remaining, g.currency)} para volver a llenarlo.`
+      : "¡Lo lograron!";
+  }
   if (g.status === "PAUSADA") return "En pausa.";
   if (g.target <= 0) return g.kind === "EMERGENCIA"
-    ? "Cuando tengas un mes completo de gastos anotados, calculo cuánto necesitas."
+    ? "Anota tus pagos fijos o tu presupuesto en Plan y calculo cuánto necesitas."
     : "Sin objetivo todavía.";
   if (g.placeIds.length === 0) return "Liga una cuenta (tu CDP, un sobre) para ver el avance.";
   if (g.monthlyNeeded != null) {
