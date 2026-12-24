@@ -69,12 +69,58 @@ public class RecurringService {
                   LEFT JOIN LATERAL (
                        SELECT t.id, t.amount, t.tx_date FROM transaction t
                         WHERE t.recurring_id = r.id AND t.space_id = r.space_id
-                          AND t.budget_month >= ? AND t.budget_month < ?
+                          AND LEAST(t.recurring_month, t.budget_month) = ?
                         ORDER BY t.tx_date DESC LIMIT 1) t ON true
                  WHERE r.space_id = ?
                  ORDER BY r.active DESC, r.due_day NULLS LAST, lower(r.name)""")
-            .params(first, first, month.plusMonths(1).atDay(1), spaceId)
+            .params(first, first, spaceId)
             .query(RecurringService::map).list();
+    }
+
+    /** Un pago fijo de un mes que ya terminó y que sigue sin pagarse. {@code month}: el día 1 de ese mes. */
+    public record Overdue(UUID id, String name, UUID categoryId, UUID placeId, BigDecimal expectedAmount,
+                          Money.Currency currency, LocalDate month, LocalDate dueDate) {}
+
+    /** Atrasados (V38): los más viejos primero. Se van al pagarlos, al quitarlos o al pausar el pago fijo. */
+    @Transactional(readOnly = true)
+    public List<Overdue> overdue(UUID spaceId) {
+        spaces.requireMember(spaceId);
+        return jdbc.sql("""
+                SELECT r.id, r.name, r.category_id, r.place_id, r.expected_amount, r.currency, m.month,
+                       CASE WHEN r.due_day IS NULL THEN NULL ELSE recurring_due_date(r.due_day, m.month) END AS due_date
+                  FROM recurring_payment r
+                 CROSS JOIN LATERAL (
+                       SELECT g::date AS month
+                         FROM generate_series(r.overdue_from::timestamp,
+                                              date_trunc('month', current_date)::timestamp - interval '1 month',
+                                              interval '1 month') g) m
+                 WHERE r.space_id = ? AND r.active
+                   AND NOT EXISTS (SELECT 1 FROM recurring_skip s WHERE s.recurring_id = r.id AND s.month = m.month)
+                   AND NOT EXISTS (SELECT 1 FROM transaction t
+                                    WHERE t.recurring_id = r.id AND t.space_id = r.space_id
+                                      AND LEAST(t.recurring_month, t.budget_month) = m.month)
+                 ORDER BY m.month, r.due_day NULLS LAST, lower(r.name)""")
+            .param(spaceId)
+            .query((rs, n) -> new Overdue(rs.getObject("id", UUID.class), rs.getString("name"),
+                rs.getObject("category_id", UUID.class), rs.getObject("place_id", UUID.class),
+                rs.getBigDecimal("expected_amount"), Money.Currency.valueOf(rs.getString("currency")),
+                rs.getObject("month", LocalDate.class), rs.getObject("due_date", LocalDate.class)))
+            .list();
+    }
+
+    /** «Quitar»: ese mes atrasado no se va a pagar. Solo quita ese mes; el pago fijo sigue igual. */
+    @Transactional
+    public void skip(UUID spaceId, UUID id, YearMonth month) {
+        spaces.requireWritable(spaceId);
+        requireInSpace(spaceId, id);
+        LocalDate first = month.atDay(1);
+        if (overdue(spaceId).stream().noneMatch(o -> o.id().equals(id) && o.month().equals(first))) {
+            throw new ConflictException("Ese pago ya no está atrasado.");
+        }
+        jdbc.sql("""
+                INSERT INTO recurring_skip (recurring_id, space_id, month, created_by) VALUES (?, ?, ?, ?)
+                ON CONFLICT DO NOTHING""")
+            .params(id, spaceId, first, CurrentUser.require()).update();
     }
 
     @Transactional

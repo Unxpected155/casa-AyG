@@ -6,6 +6,7 @@ import { EntrySheet } from "../components/EntrySheet";
 import { Icon } from "../components/Icon";
 import { Shell } from "../components/Shell";
 import { amountChange, amountToInput, dateLabel, money, parseAmount, PLACE_KIND_LABEL, todayIso } from "../format";
+import { useUndo } from "../components/Undo";
 import { useApp } from "../state";
 import type { Currency, Place, PlaceKind } from "../types";
 
@@ -33,6 +34,7 @@ export function Places() {
     if (due) setEditingId(due.id);
   }, [places]);
   const [distributeFrom, setDistributeFrom] = useState<string | null>(null);
+  const [reconciling, setReconciling] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [entry, setEntry] = useState(false);
 
@@ -54,7 +56,7 @@ export function Places() {
 
   return (
     // Con un lugar abierto, el botón flotante taparía «Guardar»: se esconde mientras se edita.
-    <Shell onAdd={editingId || distributeFrom || moving !== null ? undefined : () => setEntry(true)}>
+    <Shell onAdd={editingId || distributeFrom || reconciling || moving !== null ? undefined : () => setEntry(true)}>
       <h1 className="page-title">{space?.kind === "FAMILIA" ? "Cuentas de la casa" : "Tus cuentas"}</h1>
       <p className="hint">Cada cuenta parte de lo que tenía el día que la agregaste y suma lo que anotas.</p>
 
@@ -96,8 +98,13 @@ export function Places() {
                 places={places}
                 onDone={() => { setEditingId(null); touch(); }}
                 onDistribute={() => { setDistributeFrom(place.id); setEditingId(null); }}
+                onReconcile={() => { setReconciling(place.id); setEditingId(null); }}
                 onMove={() => { setMoving(place.id); setEditingId(null); }}
               />
+            )}
+            {reconciling === place.id && (
+              <Reconcile place={place} places={places}
+                         onDone={(changed) => { setReconciling(null); if (changed) touch(); }} />
             )}
             {distributeFrom === place.id && (
               <Distribute from={place} places={places} onDone={(changed) => { setDistributeFrom(null); if (changed) touch(); }} />
@@ -249,11 +256,12 @@ function NewPlace({ places, onDone }: { places: Place[]; onDone: (created: boole
   );
 }
 
-function PlaceEditor({ place, places, onDone, onDistribute, onMove }: {
+function PlaceEditor({ place, places, onDone, onDistribute, onReconcile, onMove }: {
   place: Place;
   places: Place[];
   onDone: () => void;
   onDistribute?: () => void;
+  onReconcile?: () => void;
   onMove?: () => void;
 }) {
   const { space } = useApp();
@@ -265,7 +273,8 @@ function PlaceEditor({ place, places, onDone, onDistribute, onMove }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const parents = parentOptions(places, place.currency, place.id);
-  const others = places.filter((p) => !p.archived && p.id !== place.id && p.currency === place.currency);
+  const others = places.filter((p) => !p.archived && p.id !== place.id);
+  const sameCurrency = others.filter((p) => p.currency === place.currency);
 
   const save = async (archived: boolean) => {
     const amount = parseAmount(opening) ?? (opening.trim() === "" ? "0" : null);
@@ -287,15 +296,18 @@ function PlaceEditor({ place, places, onDone, onDistribute, onMove }: {
 
   return (
     <form className="place-form inline" onSubmit={(e) => { e.preventDefault(); void save(place.archived); }} noValidate>
-      {!place.archived && others.length > 0 && (
+      {!place.archived && (onReconcile || others.length > 0) && (
         <div className="place-actions">
-          {onMove && (
+          {onMove && others.length > 0 && (
             <button type="button" className="button secondary small" onClick={onMove}>
               <Icon name="swap" size={16} /> Mover desde aquí
             </button>
           )}
-          {onDistribute && (
+          {onDistribute && sameCurrency.length > 0 && (
             <button type="button" className="button secondary small" onClick={onDistribute}>Repartir</button>
+          )}
+          {onReconcile && (
+            <button type="button" className="button secondary small" onClick={onReconcile}>{reconcileLabel(place)}</button>
           )}
         </div>
       )}
@@ -317,7 +329,7 @@ function PlaceEditor({ place, places, onDone, onDistribute, onMove }: {
       </div>
       {!place.archived && <SavingsCheck checked={savings} onChange={setSavings} />}
       <p className="muted small">
-        Si el saldo no cuadra con el banco, corrige el saldo inicial o la fecha: lo anotado antes de esa fecha no cuenta.
+        Lo anotado antes de esa fecha no cambia el saldo. Si hoy no cuadra, usa «{reconcileLabel(place)}».
       </p>
       {place.kind === "CDP" && !place.archived && <CdpPanel place={place} places={places} onDone={onDone} />}
       {place.kind === "SOBRE" && parents.length > 0 && (
@@ -335,6 +347,75 @@ function PlaceEditor({ place, places, onDone, onDistribute, onMove }: {
           {place.archived ? "Volver a usar" : "Archivar"}
         </button>
         <button type="submit" className="button primary" disabled={busy}>{busy ? "Guardando…" : "Guardar"}</button>
+      </div>
+    </form>
+  );
+}
+
+/** Lo que dice el estado de cuenta: la cuenta más sus sobres. */
+function totalWithEnvelopes(place: Place, places: Place[]): number {
+  return places.filter((p) => !p.archived && p.parentId === place.id).reduce((sum, p) => sum + p.balance, place.balance);
+}
+
+/** El efectivo y los sobres se cuentan a mano; lo demás se compara con el banco. */
+function isCounted(place: Place): boolean {
+  return place.kind === "EFECTIVO" || place.kind === "SOBRE";
+}
+
+function reconcileLabel(place: Place): string {
+  return isCounted(place) ? "Cuadrar el saldo" : "Cuadrar con el banco";
+}
+
+/** «El banco dice otro saldo»: la diferencia queda como «Ajuste», aparte de gastos e ingresos. */
+function Reconcile({ place, places, onDone }: { place: Place; places: Place[]; onDone: (changed: boolean) => void }) {
+  const { space } = useApp();
+  const undo = useUndo();
+  const [balance, setBalance] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const current = totalWithEnvelopes(place, places);
+  const envelopes = places.some((p) => !p.archived && p.parentId === place.id);
+  const typed = balance.trim() ? parseAmount(balance) : null;
+  const difference = typed === null ? null : Math.round((Number(typed) - current) * 100) / 100;
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (typed === null || difference === null) return setError("Escribe el saldo de hoy, por ejemplo 250 000.");
+    if (difference === 0) return setError("El saldo ya cuadra: no hace falta un ajuste.");
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/api/spaces/${space!.id}/places/${place.id}/reconcile`, { balance: typed });
+      undo.notify(`Listo: «${place.name}» cuadra. El ajuste quedó en Movimientos.`);
+      onDone(true);
+    } catch (e) {
+      setError(messageOf(e, "No se pudo guardar el ajuste."));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="place-form inline" onSubmit={submit} noValidate>
+      <h3 className="form-title">{reconcileLabel(place)}</h3>
+      <p className="muted small">
+        En la app hay <span className="figure">{money(current, place.currency)}</span>{envelopes && ", contando sus sobres"}.
+        Primero anota los gastos o ingresos que recuerdes; el ajuste es para lo que no encuentras.
+      </p>
+      <label className="field">
+        <span>{isCounted(place) ? "¿Cuánto hay de verdad hoy?" : "¿Qué saldo dice el banco hoy?"}</span>
+        <input inputMode="decimal" value={balance} maxLength={18} autoFocus placeholder="0"
+               onChange={(e) => { setBalance(amountChange(e)); setError(null); }} />
+      </label>
+      {difference !== null && difference !== 0 && (
+        <p className="hint" aria-live="polite">
+          {difference > 0 ? "Hay" : "Faltan"} <span className="figure">{money(Math.abs(difference), place.currency)}</span>
+          {difference > 0 && " más"}. Queda como «Ajuste»: no cuenta como gasto ni ingreso.
+        </p>
+      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="actions">
+        <button type="button" className="button ghost" onClick={() => onDone(false)}>Cancelar</button>
+        <button type="submit" className="button primary" disabled={busy}>{busy ? "Guardando…" : "Anotar el ajuste"}</button>
       </div>
     </form>
   );

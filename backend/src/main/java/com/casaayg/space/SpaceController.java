@@ -63,14 +63,15 @@ class SpaceController {
     }
 
     /** Versión del formato: sube si cambia la forma del archivo. */
-    static final int EXPORT_FORMAT = 4;
+    static final int EXPORT_FORMAT = 5;
 
     record Export(int format, Instant exportedAt, SpaceView space, List<Map<String, Object>> categories,
                   List<Map<String, Object>> budgets, List<Map<String, Object>> transactions,
                   List<Map<String, Object>> places, List<Map<String, Object>> transfers,
                   List<Map<String, Object>> goals, List<Map<String, Object>> goalParts,
                   List<Map<String, Object>> goalPlaces, List<Map<String, Object>> recurringPayments,
-                  List<Map<String, Object>> debts) {}
+                  List<Map<String, Object>> debts, List<Map<String, Object>> adjustments,
+                  List<Map<String, Object>> recurringSkips) {}
 
     /**
      * Exportación completa del espacio (ADR-005: si alguien sale del espacio familiar, cada quien
@@ -93,7 +94,8 @@ class SpaceController {
                        t.payment_method AS "paymentMethod", t.source, t.category_id AS "categoryId",
                        u.display_name AS "createdBy", t.origin_space_id IS NOT NULL AS "beforeMerge",
                        t.place_id AS "placeId", t.gross_amount AS "grossAmount", t.tithe_of AS "titheOf",
-                       t.recurring_id AS "recurringId", t.debt_id AS "debtId", t.next_month AS "nextMonth"
+                       t.recurring_id AS "recurringId", t.debt_id AS "debtId", t.next_month AS "nextMonth",
+                       t.recurring_month AS "recurringMonth"
                   FROM transaction t JOIN app_user u ON u.id = t.created_by
                  WHERE t.space_id = ? ORDER BY t.tx_date, t.created_at""").param(spaceId).query().listOfRows();
         var places = jdbc.sql("""
@@ -105,6 +107,7 @@ class SpaceController {
                   FROM place WHERE space_id = ? ORDER BY created_at""").param(spaceId).query().listOfRows();
         var transfers = jdbc.sql("""
                 SELECT x.id, x.tx_date AS "date", x.from_place AS "from", x.to_place AS "to", x.amount,
+                       x.to_amount AS "toAmount",
                        x.description, x.batch_id AS "batchId", u.display_name AS "createdBy"
                   FROM transfer x JOIN app_user u ON u.id = x.created_by
                  WHERE x.space_id = ? ORDER BY x.tx_date, x.created_at""").param(spaceId).query().listOfRows();
@@ -127,12 +130,20 @@ class SpaceController {
                        paid_before AS "paidBefore", forgiven, forgiven_on AS "forgivenOn", installment,
                        installment_day AS "installmentDay"
                   FROM debt WHERE space_id = ? ORDER BY lower(creditor), borrowed_on""").param(spaceId).query().listOfRows();
+        var adjustments = jdbc.sql("""
+                SELECT a.id, a.tx_date AS "date", a.place_id AS "placeId", a.amount, u.display_name AS "createdBy"
+                  FROM place_adjustment a JOIN app_user u ON u.id = a.created_by
+                 WHERE a.space_id = ? ORDER BY a.tx_date, a.created_at""").param(spaceId).query().listOfRows();
+        var skips = jdbc.sql("""
+                SELECT recurring_id AS "recurringId", month FROM recurring_skip
+                 WHERE space_id = ? ORDER BY month""").param(spaceId).query().listOfRows();
         audit.record(CurrentUser.require(), "EXPORTACION", Map.of("espacio", spaceId.toString()), request);
         return ResponseEntity.ok()
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"casa-ayg-" + LocalDate.now() + ".json\"")
             .body(new Export(EXPORT_FORMAT, Instant.now(), space, normalize(categories), normalize(budgets),
                 normalize(transactions), normalize(places), normalize(transfers), normalize(goals),
-                normalize(goalParts), normalize(goalPlaces), normalize(recurring), normalize(debts)));
+                normalize(goalParts), normalize(goalPlaces), normalize(recurring), normalize(debts),
+                normalize(adjustments), normalize(skips)));
     }
 
     /** Tipos de JDBC → JSON estable (fechas ISO, montos como número exacto). */

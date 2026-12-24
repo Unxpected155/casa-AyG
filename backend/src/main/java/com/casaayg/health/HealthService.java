@@ -73,10 +73,11 @@ public class HealthService {
      * Ahorrado / Disponible / Te sobra, en colones. {@code pending}: lo que todavía falta pagar
      * este mes (presupuesto, pagos fijos y cuotas, sin contar dos veces lo mismo) y lo ya anotado
      * con fecha futura de este mes, que todavía no salió de la cuenta.
+     * {@code overdue}: lo de pagos fijos de meses anteriores sin pagar (ya está dentro de pending).
      * {@code earmarked}: lo que tienen los apartados de meses que vienen (también se resta de lo que sobra).
      * {@code missingRate}: hay dólares pero no hay tipo de cambio, y no se sumaron.
      */
-    public record MoneyParts(BigDecimal saved, BigDecimal available, BigDecimal pending, BigDecimal earmarked,
+    public record MoneyParts(BigDecimal saved, BigDecimal available, BigDecimal pending, BigDecimal overdue, BigDecimal earmarked,
                              BigDecimal leftover, boolean missingRate) {}
 
     /** Tasa de ahorro del mes en curso y el promedio de los meses cerrados con ingresos. */
@@ -158,9 +159,16 @@ public class HealthService {
         }
         Map<UUID, BigDecimal> committed = new HashMap<>();
         for (RecurringView r : recurring.list(spaceId, month)) {
-            if (r.active() && r.paidTransactionId() == null && r.expectedAmount() != null && r.dueDate() != null) {
+            if (r.active() && r.paidTransactionId() == null && r.expectedAmount() != null) {
                 committed.merge(r.categoryId(), toCrc(r.expectedAmount(), r.currency(), rate, missing), BigDecimal::add);
             }
+        }
+        // Los atrasados (V38) se pagan con el dinero de este mes: van con su categoría, además de lo del mes.
+        BigDecimal overdue = BigDecimal.ZERO;
+        for (RecurringService.Overdue o : recurring.overdue(spaceId)) {
+            BigDecimal crc = toCrc(o.expectedAmount(), o.currency(), rate, missing);
+            overdue = overdue.add(crc);
+            committed.merge(o.categoryId(), crc, BigDecimal::add);
         }
         // Las cuotas de deudas van con la categoría de los abonos, si existe; si no, aparte.
         BigDecimal installments = BigDecimal.ZERO;
@@ -206,7 +214,7 @@ public class HealthService {
         // Lo que ya está en apartados de meses que vienen (V35): sigue disponible, pero no sobra.
         BigDecimal earmarked = jdbc.sql("SELECT earmark_reserved_crc(?, ?)")
             .params(spaceId, LocalDate.now(COSTA_RICA)).query(BigDecimal.class).single();
-        return new MoneyParts(round(saved), round(available), round(pending), round(earmarked),
+        return new MoneyParts(round(saved), round(available), round(pending), round(overdue), round(earmarked),
             round(available.subtract(pending).subtract(earmarked)), missing[0]);
     }
 

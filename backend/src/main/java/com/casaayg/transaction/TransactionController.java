@@ -50,7 +50,7 @@ class TransactionController {
     record TransactionRequest(@NotNull UUID categoryId, @NotNull LocalDate date, @NotNull String description,
                               @NotNull BigDecimal amount, @NotNull Money.Currency currency, String paymentMethod,
                               UUID placeId, BigDecimal grossAmount, Boolean tithe, UUID recurringId, UUID debtId,
-                              Boolean nextMonth) {
+                              Boolean nextMonth, LocalDate recurringMonth) {
 
         TransactionData toData() {
             if (date.isBefore(MIN_DATE) || date.isAfter(LocalDate.now().plusYears(1))) {
@@ -59,7 +59,7 @@ class TransactionController {
             return new TransactionData(categoryId, date, new Description(description), new Money(amount, currency),
                 Text.optionalPaymentMethod(paymentMethod), placeId,
                 grossAmount == null ? null : new Money(grossAmount, currency).amount(), Boolean.TRUE.equals(tithe),
-                recurringId, debtId, Boolean.TRUE.equals(nextMonth));
+                recurringId, debtId, Boolean.TRUE.equals(nextMonth), recurringMonth);
         }
     }
 
@@ -102,13 +102,13 @@ class TransactionController {
 
     record DebtLink(UUID debtId) {}
 
-    record RecurringLink(UUID recurringId) {}
+    record RecurringLink(UUID recurringId, LocalDate recurringMonth) {}
 
     /** Ligar un gasto ya anotado a un pago fijo, o soltarlo ({@code recurringId}: null). */
     @PutMapping("/{id}/recurring")
     public TransactionView linkRecurring(@PathVariable UUID spaceId, @PathVariable UUID id,
                                         @RequestBody RecurringLink body) {
-        return transactions.linkRecurring(spaceId, id, body.recurringId());
+        return transactions.linkRecurring(spaceId, id, body.recurringId(), body.recurringMonth());
     }
 
     /** Ligar un gasto ya anotado a una deuda, o soltarlo ({@code debtId}: null). */

@@ -60,6 +60,20 @@ class RecurringController {
         return recurring.list(spaceId, YearMonth.of(year, month));
     }
 
+    /** Los de meses que ya terminaron y siguen sin pagarse. */
+    @GetMapping("/overdue")
+    List<RecurringService.Overdue> overdue(@PathVariable UUID spaceId) {
+        return recurring.overdue(spaceId);
+    }
+
+    record SkipRequest(@Min(2000) @Max(2100) int year, @Min(1) @Max(12) int month) {}
+
+    @PostMapping("/{id}/skip")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void skip(@PathVariable UUID spaceId, @PathVariable UUID id, @Valid @RequestBody SkipRequest body) {
+        recurring.skip(spaceId, id, YearMonth.of(body.year(), body.month()));
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     RecurringView create(@PathVariable UUID spaceId, @Valid @RequestBody RecurringRequest body) {

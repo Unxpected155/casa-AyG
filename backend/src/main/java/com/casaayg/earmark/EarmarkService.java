@@ -111,7 +111,7 @@ public class EarmarkService {
                e.category_id, c.name AS category_name, e.due_date, e.target, e.strict,
                e.repeat_unit, e.repeat_every, e.repeat_months,
                -- Lo que entró neto al sobre este mes (meter menos sacar), sin contar el mes de la fecha.
-               COALESCE((SELECT sum(x.amount) FROM transfer x WHERE x.to_place = p.id
+               COALESCE((SELECT sum(COALESCE(x.to_amount, x.amount)) FROM transfer x WHERE x.to_place = p.id
                           AND x.tx_date >= ? AND x.tx_date < ?), 0)
              - COALESCE((SELECT sum(x.amount) FROM transfer x WHERE x.from_place = p.id
                           AND x.tx_date >= ? AND x.tx_date < ?), 0) AS added_month,

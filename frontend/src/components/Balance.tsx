@@ -153,7 +153,8 @@ function MoneyParts({ parts, hasUsd, bar }: {
         {short
           ? "Lo disponible no alcanza para lo que falta pagar este mes."
           : "Lo que puedes usar sin tocar tu ahorro ni lo que planeaste para este mes."}
-        {parts.pending > 0 && <> De lo disponible, <span className="figure">{money(parts.pending, "CRC")}</span> ya tiene uso.</>}
+        {parts.pending > 0 && <> De lo disponible, <span className="figure">{money(parts.pending, "CRC")}</span> ya tiene uso
+          {parts.overdue > 0 && <>, con <span className="figure">{money(parts.overdue, "CRC")}</span> de pagos atrasados</>}.</>}
         {hasUsd && !parts.missingRate && " Los dólares van convertidos a colones."}
         {parts.missingRate && " Todavía no hay tipo de cambio: los dólares no se sumaron."}
       </p>

@@ -9,7 +9,7 @@ import { gsap, useGSAP, whenMotionAllowed } from "../motion";
 import { navigate } from "../router";
 import { useApp } from "../state";
 import { useDebts } from "../debts";
-import type { Transaction, TransactionPage, Transfer } from "../types";
+import type { Adjustment, Transaction, TransactionPage, Transfer } from "../types";
 
 interface Filters {
   q: string;
@@ -40,6 +40,8 @@ export function Movements() {
   const debtName = (id: string) => debts?.find((d) => d.id === id)?.creditor;
   const { hidden } = useUndo();
   const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [adjustments, setAdjustments] = useState<Adjustment[]>([]);
+  const [viewingAdjustment, setViewingAdjustment] = useState<Adjustment | null>(null);
   const [viewingTransfer, setViewingTransfer] = useState<Transfer | null>(null);
   const [items, setItems] = useState<Transaction[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -94,6 +96,9 @@ export function Movements() {
     api.get<Transfer[]>(`/api/spaces/${space.id}/transfers?year=${month.year}&month=${month.month}`)
       .then((list) => !cancelled && setTransfers(list))
       .catch(() => !cancelled && setTransfers([]));
+    api.get<Adjustment[]>(`/api/spaces/${space.id}/adjustments?year=${month.year}&month=${month.month}`)
+      .then((list) => !cancelled && setAdjustments(list))
+      .catch(() => !cancelled && setAdjustments([]));
     return () => {
       cancelled = true;
     };
@@ -119,8 +124,12 @@ export function Movements() {
       (!filters.placeId || x.fromPlace === filters.placeId || x.toPlace === filters.placeId)
       && (!filters.q || (x.description ?? "").toLowerCase().includes(filters.q.toLowerCase())));
     for (const x of shownTransfers) if (!hidden.has(x.id)) add(x.date, { kind: "transfer", x });
+    // Los ajustes, igual: se filtran por cuenta y por la palabra «ajuste».
+    const shownAdjustments = filters.categoryId || filters.all ? [] : adjustments.filter((j) =>
+      (!filters.placeId || j.placeId === filters.placeId) && (!filters.q || "ajuste".includes(filters.q.toLowerCase())));
+    for (const j of shownAdjustments) if (!hidden.has(j.id)) add(j.date, { kind: "adjustment", j });
     return [...groups.entries()].sort(([a], [b]) => b.localeCompare(a));
-  }, [items, transfers, filters, hidden]);
+  }, [items, transfers, adjustments, filters, hidden]);
   const placeName = (id: string | null) => places.find((p) => p.id === id)?.name;
 
   const category = (id: string) => categories.find((c) => c.id === id);
@@ -186,7 +195,7 @@ export function Movements() {
           )}
         </search>
 
-        {!filtering && items?.length === 0 && transfers.length === 0 && (
+        {!filtering && items?.length === 0 && transfers.length === 0 && adjustments.length === 0 && (
           <section className="empty">
             <p className="empty-title">Ningún movimiento este mes.</p>
             <p>Lo que anoten va a aparecer aquí, día por día.</p>
@@ -198,6 +207,23 @@ export function Movements() {
             <h2 className="day-title">{dayLabel(day)}</h2>
             <ul className="entries">
               {entries.map((row) => {
+                if (row.kind === "adjustment") {
+                  const j = row.j;
+                  return (
+                    <li key={j.id} className="entry">
+                      <button type="button" className="entry-button" onClick={() => setViewingAdjustment(j)}
+                              disabled={space?.archived}>
+                        <span className="entry-text">
+                          <span className="entry-desc">Ajuste de {placeName(j.placeId) ?? "una cuenta"}</span>
+                          <span className="entry-meta">Para cuadrar el saldo; no es gasto ni ingreso</span>
+                        </span>
+                        <span className="entry-amount figure moved">
+                          {j.amount > 0 ? "+" : "−"}{money(Math.abs(j.amount), j.currency)}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                }
                 if (row.kind === "transfer") {
                   const x = row.x;
                   return (
@@ -209,7 +235,9 @@ export function Movements() {
                             <Icon name="swap" size={16} /> {x.description ?? `A ${placeName(x.toPlace) ?? "otra cuenta"}`}
                           </span>
                           <span className="entry-meta">
-                            Movido de {placeName(x.fromPlace) ?? "una cuenta"} a {placeName(x.toPlace) ?? "otra cuenta"}
+                            {x.toAmount != null ? "Cambiado" : "Movido"} de {placeName(x.fromPlace) ?? "una cuenta"} a{" "}
+                            {placeName(x.toPlace) ?? "otra cuenta"}
+                            {x.toAmount != null && <> · entraron <span className="figure">{money(x.toAmount, x.toCurrency)}</span></>}
                           </span>
                         </span>
                         <span className="entry-amount figure moved">{money(x.amount, x.currency)}</span>
@@ -260,12 +288,12 @@ export function Movements() {
         )}
       </div>
 
-      {(adding || editing || viewingTransfer) && (
-        <EntrySheet editing={editing} editingTransfer={viewingTransfer}
-                    onClose={() => { setAdding(false); setEditing(null); setViewingTransfer(null); }} />
+      {(adding || editing || viewingTransfer || viewingAdjustment) && (
+        <EntrySheet editing={editing} editingTransfer={viewingTransfer} viewingAdjustment={viewingAdjustment}
+                    onClose={() => { setAdding(false); setEditing(null); setViewingTransfer(null); setViewingAdjustment(null); }} />
       )}
     </Shell>
   );
 }
 
-type Row = { kind: "tx"; t: Transaction } | { kind: "transfer"; x: Transfer };
+type Row = { kind: "tx"; t: Transaction } | { kind: "transfer"; x: Transfer } | { kind: "adjustment"; j: Adjustment };

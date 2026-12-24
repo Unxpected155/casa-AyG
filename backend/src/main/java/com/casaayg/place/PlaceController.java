@@ -27,6 +27,7 @@ import com.casaayg.place.PlaceService.NewPlace;
 import com.casaayg.place.PlaceService.NewTransfer;
 import com.casaayg.place.PlaceService.PlaceChanges;
 import com.casaayg.place.PlaceService.PlaceView;
+import com.casaayg.place.PlaceService.AdjustmentView;
 import com.casaayg.place.PlaceService.TransferView;
 
 import jakarta.validation.Valid;
@@ -79,11 +80,14 @@ class PlaceController {
     }
 
     record TransferRequest(@NotNull UUID from, @NotNull UUID to, @NotNull LocalDate date,
-                           @NotNull BigDecimal amount, String description) {
+                           @NotNull BigDecimal amount, BigDecimal toAmount, String description) {
         NewTransfer toNew() {
-            return new NewTransfer(from, to, checkDate(date), amount, Text.optionalNote(description));
+            return new NewTransfer(from, to, checkDate(date), amount, toAmount, Text.optionalNote(description));
         }
     }
+
+    /** El saldo que dice el banco hoy. */
+    record ReconcileRequest(@NotNull BigDecimal balance) {}
 
     record DistributeItem(@NotNull UUID to, @NotNull BigDecimal amount) {}
 
@@ -153,6 +157,25 @@ class PlaceController {
     @PostMapping("/places/{id}/cdp/renew")
     CdpService.Renewal renewCdp(@PathVariable UUID spaceId, @PathVariable UUID id, @Valid @RequestBody RenewRequest body) {
         return cdps.renew(spaceId, id, body.toTerms(), Boolean.TRUE.equals(body.tithe()));
+    }
+
+    @PostMapping("/places/{id}/reconcile")
+    @ResponseStatus(HttpStatus.CREATED)
+    AdjustmentView reconcile(@PathVariable UUID spaceId, @PathVariable UUID id, @Valid @RequestBody ReconcileRequest body) {
+        return places.reconcile(spaceId, id, body.balance());
+    }
+
+    @GetMapping("/adjustments")
+    List<AdjustmentView> adjustments(@PathVariable UUID spaceId,
+                                     @RequestParam @Min(2000) @Max(2100) int year,
+                                     @RequestParam @Min(1) @Max(12) int month) {
+        return places.adjustments(spaceId, YearMonth.of(year, month));
+    }
+
+    @DeleteMapping("/adjustments/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deleteAdjustment(@PathVariable UUID spaceId, @PathVariable UUID id) {
+        places.deleteAdjustment(spaceId, id);
     }
 
     @GetMapping("/transfers")

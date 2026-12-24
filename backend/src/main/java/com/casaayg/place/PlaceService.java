@@ -58,10 +58,20 @@ public class PlaceService {
     public record Cdp(BigDecimal rate, Integer termDays, Integer dayBasis, BigDecimal taxPct, LocalDate maturesOn,
                       UUID payoutPlace, BigDecimal lastContribution) {}
 
-    public record NewTransfer(UUID from, UUID to, LocalDate date, BigDecimal amount, String note) {}
+    /** {@code received}: cuánto entró, solo si las cuentas son de distinta moneda (V38); si no, null. */
+    public record NewTransfer(UUID from, UUID to, LocalDate date, BigDecimal amount, BigDecimal received, String note) {
+        public NewTransfer(UUID from, UUID to, LocalDate date, BigDecimal amount, String note) {
+            this(from, to, date, amount, null, note);
+        }
+    }
 
     public record TransferView(UUID id, UUID fromPlace, UUID toPlace, LocalDate date, BigDecimal amount,
-                               Money.Currency currency, String description, UUID batchId, UUID createdBy) {}
+                               Money.Currency currency, BigDecimal toAmount, Money.Currency toCurrency,
+                               String description, UUID batchId, UUID createdBy) {}
+
+    /** «Ajuste»: la diferencia con el saldo del banco, con signo. No es gasto ni ingreso (V38). */
+    public record AdjustmentView(UUID id, UUID placeId, LocalDate date, BigDecimal amount, Money.Currency currency,
+                                 UUID createdBy) {}
 
     /*
      * Saldo a HOY: saldo inicial + ingresos − gastos ± dinero movido, desde la fecha del saldo
@@ -146,8 +156,9 @@ public class PlaceService {
     public List<TransferView> transfers(UUID spaceId, YearMonth month) {
         spaces.requireMember(spaceId);
         return jdbc.sql("""
-                SELECT x.id, x.from_place, x.to_place, x.tx_date, x.amount, p.currency, x.description, x.batch_id,
-                       x.created_by
+                SELECT x.id, x.from_place, x.to_place, x.tx_date, x.amount, p.currency, x.to_amount,
+                       (SELECT d.currency FROM place d WHERE d.id = x.to_place) AS to_currency, x.description,
+                       x.batch_id, x.created_by
                   FROM transfer x JOIN place p ON p.id = x.from_place
                  WHERE x.space_id = ? AND x.tx_date >= ? AND x.tx_date < ?
                  ORDER BY x.tx_date DESC, x.created_at DESC""")
@@ -193,6 +204,64 @@ public class PlaceService {
         changes.tellOwners(spaceId);
     }
 
+    // --- Cuadrar con el banco (V38) -------------------------------------------------------------
+
+    /**
+     * «El banco dice otro saldo»: anota la diferencia de hoy como ajuste. Una cuenta con sobres
+     * adentro se compara con el total (la cuenta más sus sobres), que es lo que dice el banco; la
+     * diferencia queda en la cuenta.
+     */
+    @Transactional
+    public AdjustmentView reconcile(UUID spaceId, UUID placeId, BigDecimal bankBalance) {
+        spaces.requireWritable(spaceId);
+        Money.Currency currency = requirePlace(spaceId, placeId, false);
+        Money bank = new Money(bankBalance, currency);
+        // Uno a la vez por cuenta: dos toques seguidos no anotan dos ajustes.
+        LocalDate opening = jdbc.sql("SELECT opening_date FROM place WHERE id = ? AND space_id = ? FOR UPDATE")
+            .params(placeId, spaceId).query(LocalDate.class).single();
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("America/Costa_Rica"));
+        if (opening.isAfter(today)) {
+            throw new ConflictException("Esta cuenta todavía no empieza: revisa la fecha de su saldo inicial.");
+        }
+        BigDecimal current = jdbc.sql("""
+                SELECT sum(place_balance(id, ?)) FROM place
+                 WHERE space_id = ? AND (id = ? OR (parent_id = ? AND NOT archived))""")
+            .params(today, spaceId, placeId, placeId).query(BigDecimal.class).single();
+        BigDecimal difference = bank.amount().subtract(current);
+        if (difference.signum() == 0) {
+            throw new ConflictException("El saldo ya cuadra: no hace falta un ajuste.");
+        }
+        UUID id = jdbc.sql("""
+                INSERT INTO place_adjustment (space_id, created_by, place_id, tx_date, amount)
+                VALUES (?, ?, ?, ?, ?) RETURNING id""")
+            .params(spaceId, CurrentUser.require(), placeId, today, difference).query(UUID.class).single();
+        return new AdjustmentView(id, placeId, today, difference, currency, CurrentUser.require());
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdjustmentView> adjustments(UUID spaceId, YearMonth month) {
+        spaces.requireMember(spaceId);
+        return jdbc.sql("""
+                SELECT a.id, a.place_id, a.tx_date, a.amount, p.currency, a.created_by
+                  FROM place_adjustment a JOIN place p ON p.id = a.place_id
+                 WHERE a.space_id = ? AND a.tx_date >= ? AND a.tx_date < ?
+                 ORDER BY a.tx_date DESC, a.created_at DESC""")
+            .params(spaceId, month.atDay(1), month.plusMonths(1).atDay(1))
+            .query((rs, n) -> new AdjustmentView(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                rs.getObject(3, LocalDate.class), rs.getBigDecimal(4), Money.Currency.valueOf(rs.getString(5)),
+                rs.getObject(6, UUID.class)))
+            .list();
+    }
+
+    @Transactional
+    public void deleteAdjustment(UUID spaceId, UUID id) {
+        spaces.requireWritable(spaceId);
+        if (jdbc.sql("DELETE FROM place_adjustment WHERE id = ? AND space_id = ?").params(id, spaceId).update() == 0) {
+            throw new NotFoundException();
+        }
+        changes.tellOwners(spaceId);
+    }
+
     /**
      * Un lugar ajeno o inexistente responde 404. Lo usa también el servicio de movimientos,
      * que acepta lugares archivados (para poder editar lo anotado antes de archivarlos).
@@ -228,18 +297,26 @@ public class PlaceService {
         if (t.from().equals(t.to())) {
             throw new IllegalArgumentException("origen y destino iguales");
         }
-        if (requirePlace(spaceId, t.from(), false) != requirePlace(spaceId, t.to(), false)) {
-            throw new ConflictException("Solo se puede mover dinero entre cuentas de la misma moneda.");
+        Money.Currency from = requirePlace(spaceId, t.from(), false);
+        Money.Currency to = requirePlace(spaceId, t.to(), false);
+        if (from != to && t.received() == null) {
+            throw new ConflictException("Esas cuentas son de distinta moneda: escribe cuánto salió y cuánto entró.");
         }
-        Money amount = new Money(t.amount(), Money.Currency.CRC); // valida rango y decimales
-        if (amount.amount().signum() == 0) {
+        if (from == to && t.received() != null) {
+            throw new IllegalArgumentException("lo que entró solo va en un cambio de moneda");
+        }
+        Money amount = new Money(t.amount(), from); // valida rango y decimales
+        Money received = t.received() == null ? null : new Money(t.received(), to);
+        if (amount.amount().signum() == 0 || (received != null && received.amount().signum() == 0)) {
             throw new IllegalArgumentException("monto en cero");
         }
         requireCountsInBoth(t.from(), t.to(), t.date());
         return jdbc.sql("""
-                INSERT INTO transfer (space_id, created_by, from_place, to_place, tx_date, amount, description, batch_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""")
-            .params(spaceId, CurrentUser.require(), t.from(), t.to(), t.date(), amount.amount(), t.note(), batch)
+                INSERT INTO transfer (space_id, created_by, from_place, to_place, tx_date, amount, to_amount,
+                                      description, batch_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id""")
+            .params(spaceId, CurrentUser.require(), t.from(), t.to(), t.date(), amount.amount(),
+                received == null ? null : received.amount(), t.note(), batch)
             .query(UUID.class).single();
     }
 
@@ -262,8 +339,9 @@ public class PlaceService {
 
     private TransferView findTransfer(UUID spaceId, UUID id) {
         return jdbc.sql("""
-                SELECT x.id, x.from_place, x.to_place, x.tx_date, x.amount, p.currency, x.description, x.batch_id,
-                       x.created_by
+                SELECT x.id, x.from_place, x.to_place, x.tx_date, x.amount, p.currency, x.to_amount,
+                       (SELECT d.currency FROM place d WHERE d.id = x.to_place) AS to_currency, x.description,
+                       x.batch_id, x.created_by
                   FROM transfer x JOIN place p ON p.id = x.from_place
                  WHERE x.id = ? AND x.space_id = ?""")
             .params(id, spaceId).query(PlaceService::mapTransfer).optional()
@@ -286,7 +364,8 @@ public class PlaceService {
     private static TransferView mapTransfer(ResultSet rs, int n) throws SQLException {
         return new TransferView(rs.getObject("id", UUID.class), rs.getObject("from_place", UUID.class),
             rs.getObject("to_place", UUID.class), rs.getObject("tx_date", LocalDate.class), rs.getBigDecimal("amount"),
-            Money.Currency.valueOf(rs.getString("currency")), rs.getString("description"),
+            Money.Currency.valueOf(rs.getString("currency")), rs.getBigDecimal("to_amount"),
+            Money.Currency.valueOf(rs.getString("to_currency")), rs.getString("description"),
             rs.getObject("batch_id", UUID.class), rs.getObject("created_by", UUID.class));
     }
 }
