@@ -460,16 +460,22 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--s3);
 }
 
-.plan-row.has-fixed {
-  flex-wrap: wrap;
+/* Nombre y monto comparten el renglón; las notas y «Apartar desde ya» van siempre debajo. */
+.plan-row .row-name {
+  flex: 1 1 0;
 }
 
 .plan-fixed {
   flex-basis: 100%;
   margin: calc(-1 * var(--s2)) 0 0;
+}
+
+.plan-fixed .link-button {
+  white-space: nowrap;
 }
 
 .money-input {
@@ -3149,7 +3155,7 @@ fieldset {
   font-weight: 600;
 }
 
-.row-button.earmarks-link svg {
+.row-button.earmarks-link:not(:disabled)::after {
   margin-left: auto;
 }
 

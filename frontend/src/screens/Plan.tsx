@@ -185,7 +185,6 @@ export function Plan() {
               · {earmarks.dueThisMonth === 1 ? "1 toca este mes" : `${earmarks.dueThisMonth} tocan este mes`}
             </span>
           )}
-          <Icon name="right" size={18} />
         </button>
         <p className="hint">
           Cuánto planean gastar o ahorrar este mes en cada categoría, en colones. Los pagos fijos ya cuentan:
@@ -205,7 +204,7 @@ export function Plan() {
             )}
             <ul className="rows">
               {items.map((c) => (
-                <li key={c.id} className={`row plan-row${fixed[c.id] ? " has-fixed" : ""}`}>
+                <li key={c.id} className="row plan-row">
                   <label htmlFor={`p-${c.id}`} className="row-name">{c.name}</label>
                   <span className="money-input">
                     <span aria-hidden="true">₡</span>
