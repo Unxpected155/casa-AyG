@@ -159,7 +159,6 @@ function EarmarkRow({ e, places, open, readOnly, spaceId, leftover, rate, onTogg
           {money(e.balance, e.currency)}
           {e.target ? <span className="muted small"> de {money(e.target, e.currency)}</span> : null}
         </span>
-        <Icon name={open ? "down" : "right"} size={18} />
       </button>
       <p className="muted small earmark-meta">
         Para {e.categoryName} de {monthNameOf(e.dueDate)}
